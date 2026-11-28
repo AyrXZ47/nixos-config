@@ -622,29 +622,97 @@ in
         # Con config Lua, "hyprctl dispatch exec [workspace N]" ya no se parsea
         # (error: ']' expected); la regla de workspace se pasa como 2º argumento
         # del dispatcher hl.dsp.exec_cmd. Brave va por window_rule (al 3).
-        # Ferdium arranca PRIMERO en el especial: después se oculta solo y se
-        # levantan los workspaces principales. Si ya estaba corriendo, no se
-        # duplica y no se toca el estado del especial.
-        special_before=$(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r '[.[] | .specialWorkspace.name // ""] | join(",")')
-        launched=0
-        if ! pgrep -f '[f]erdium' >/dev/null 2>&1; then
-          hyprctl dispatch 'hl.dsp.exec_cmd("ferdium")'
-          launched=1
-        fi
-        if [ "$launched" = "1" ] && ! printf '%s' "$special_before" | grep -q 'communication'; then
-          # El launch abrió el especial; esperar a que esté visible y cerrarlo.
-          for _ in $(seq 1 50); do
-            if hyprctl monitors -j | ${pkgs.jq}/bin/jq -r '[.[] | .specialWorkspace.name // ""] | join(",")' | grep -q 'communication'; then
-              hyprctl dispatch 'hl.dsp.workspace.toggle_special("communication")'
-              break
-            fi
-            sleep 0.1
+        #
+        # Guard de instancia única para TODAS las apps (2026-11-28): si la app
+        # ya tiene ventana, no se relanza; se mueven sus ventanas a su
+        # workspace. Así SUPER+W dos veces no deja una segunda instancia
+        # colgada (pasó con Mixxx: 100 % de un núcleo, +6 W). Ferdium conserva
+        # su caso especial: vive en "communication" y se queda oculto.
+        clients=$(hyprctl clients -j)
+
+        has_window() { # regex de clase
+          printf '%s' "$clients" | ${pkgs.jq}/bin/jq -e --arg re "$1" \
+            'any(.[]; (.class // "") | test($re; "i"))' >/dev/null
+        }
+
+        move_windows() { # regex de clase, workspace (N o special:nombre)
+          printf '%s' "$clients" | ${pkgs.jq}/bin/jq -r --arg re "$1" --arg ws "$2" '
+            .[] | select((.class // "") | test($re; "i"))
+            | select((.workspace.name // "") != $ws)
+            | .address' |
+          while read -r a; do
+            [ -n "$a" ] || continue
+            case "$2" in
+              special:*)
+                hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"$2\", window = \"address:$a\" }))" >/dev/null 2>&1 || true
+                ;;
+              *)
+                hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = $2, window = \"address:$a\" }))" >/dev/null 2>&1 || true
+                ;;
+            esac
           done
+        }
+
+        special_before=$(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r '[.[] | .specialWorkspace.name // ""] | join(",")')
+
+        # Ferdium (especial "communication"): arranca PRIMERO para que el
+        # especial exista y se oculta solo; si ya tenía ventana, solo se
+        # ordena ahí.
+        if has_window ferdium; then
+          move_windows ferdium "special:communication"
+        else
+          hyprctl dispatch 'hl.dsp.exec_cmd("ferdium")'
+          if ! printf '%s' "$special_before" | grep -q 'communication'; then
+            # El launch abrió el especial; esperar a que esté visible y cerrarlo.
+            for _ in $(seq 1 50); do
+              if hyprctl monitors -j | ${pkgs.jq}/bin/jq -r '[.[] | .specialWorkspace.name // ""] | join(",")' | grep -q 'communication'; then
+                hyprctl dispatch 'hl.dsp.workspace.toggle_special("communication")'
+                break
+              fi
+              sleep 0.1
+            done
+          fi
         fi
-        hyprctl dispatch 'hl.dsp.exec_cmd("mixxx", { workspace = 1 })'
-        hyprctl dispatch 'hl.dsp.exec_cmd("obsidian", { workspace = 2 })'
-        hyprctl dispatch 'hl.dsp.exec_cmd("brave")'
-        hyprctl dispatch 'hl.dsp.exec_cmd("kitty", { workspace = 4 })'
+
+        # Mixxx (ws 1): sin lock de instancia única. Un proceso sin ventana y
+        # con más de 10 s es un arranque colgado: se mata antes de relanzar.
+        # Uno más joven se deja terminar de arrancar (no se duplica).
+        if has_window mixxx; then
+          move_windows mixxx 1
+        else
+          young=0
+          killed=0
+          for pid in $(pgrep -f '[.]mixxx-wrapped' 2>/dev/null); do
+            et=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
+            [ -n "$et" ] || continue
+            if [ "$et" -ge 10 ]; then
+              kill "$pid" 2>/dev/null && killed=1
+            else
+              young=1
+            fi
+          done
+          [ "$killed" = 1 ] && sleep 0.5
+          [ "$young" = 1 ] || hyprctl dispatch 'hl.dsp.exec_cmd("mixxx", { workspace = 1 })'
+        fi
+
+        if has_window obsidian; then
+          move_windows obsidian 2
+        else
+          hyprctl dispatch 'hl.dsp.exec_cmd("obsidian", { workspace = 2 })'
+        fi
+
+        if has_window brave; then
+          move_windows brave 3
+        else
+          hyprctl dispatch 'hl.dsp.exec_cmd("brave")'
+        fi
+
+        if has_window '^kitty$'; then
+          move_windows '^kitty$' 4
+        else
+          hyprctl dispatch 'hl.dsp.exec_cmd("kitty", { workspace = 4 })'
+        fi
+
         # Obsidian queda a la vista.
         hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'
       '';
