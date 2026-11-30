@@ -21,10 +21,11 @@ let
   # ventana. El estado se deduce del state del nodo Stream/Output/Audio cuyo
   # nombre contenga "mixxx" (el wrapper de media.nix lo expone como
   # "PipeWire ALSA [.mixxx-wrapped]"); el titulo solo aparece cuando Mixxx lo
-  # actualiza (pista cargada/reproduciendose). Los metodos de control son no-op
-  # porque Mixxx 2.5.6 no tiene API remota. Solo lectura (pw-dump + hyprctl);
-  # sin tocar el audio. Si algun dia Mixxx expone MPRIS nativo (PR upstream
-  # #15754), borrar este modulo.
+  # actualiza (pista cargada/reproduciendose). La posicion sale del offset del
+  # archivo abierto (el titulo no cambia en un seek/restart). Los metodos de
+  # control son no-op porque Mixxx 2.5.6 no tiene API remota. Solo lectura
+  # (pw-dump + hyprctl + /proc); sin tocar el audio. Si algun dia Mixxx expone
+  # MPRIS nativo (PR upstream #15754), borrar este modulo.
   mixxxMpris = pkgs.writers.writePython3Bin "mixxx-mpris" {
     libraries = [
       pkgs.python3Packages.pydbus
@@ -32,6 +33,7 @@ let
       pkgs.python3Packages.mutagen
     ];
   } ''
+    import bisect
     import hashlib
     import json
     import os
@@ -59,6 +61,7 @@ let
         ".aif", ".wma",
     )
     FFMPEG = "${pkgs.ffmpeg}/bin/ffmpeg"  # noqa: E501 (store path)
+    FFPROBE = "${pkgs.ffmpeg}/bin/ffprobe"  # noqa: E501 (store path)
 
     # Duración "desconocida" en microsegundos: > INT_MAX segundos, el umbral con
     # el que Caelestia omite `duration` al pedir letras (y pinta "--:--").
@@ -107,6 +110,9 @@ let
         <property name="CanPause" type="b" access="read"/>
         <property name="CanSeek" type="b" access="read"/>
         <property name="CanControl" type="b" access="read"/>
+        <signal name="Seeked">
+          <arg name="Position" type="x"/>
+        </signal>
       </interface>
     </node>
     """
@@ -116,8 +122,10 @@ let
         # pydbus lee el XML de introspeccion de __doc__ (no de un docstring).
         __doc__ = NODE_XML
 
-        # pydbus engancha esta senal a org.freedesktop.DBus.Properties.
+        # pydbus engancha estas senales a org.freedesktop.DBus.Properties y a
+        # la interfaz Player.
         PropertiesChanged = signal()
+        Seeked = signal()
 
         Identity = "Mixxx"
         DesktopEntry = "org.mixxx.Mixxx"
@@ -150,6 +158,12 @@ let
             self._raw = None
             self._position_us = 0
             self._position_started = None
+            # Posicion real: archivo abierto por Mixxx + indice byte->tiempo.
+            self._path = None
+            self._pid = None
+            self._file_length = UNKNOWN_LENGTH_US
+            self._index = None
+            self._pending = None
 
         @property
         def PlaybackStatus(self):
@@ -157,16 +171,19 @@ let
 
         @property
         def Position(self):
-            # Mixxx no tiene API remota, así que la posición se estima con un
-            # reloj monótono desde que el nodo pasó a Playing. Sin esto Position
-            # queda en 0 y Caelestia no puede avanzar la letra sincronizada.
-            # ponytail: techo conocido = no ve seeks ni cambios de tempo; en
-            # pausa se congela y al reanudar sigue desde donde iba.
+            # Mixxx no tiene API remota. La posicion se ancla al offset real
+            # del archivo abierto (ver sync_position), y entre polls se
+            # interpola con un reloj monotono. En pausa se congela.
             pos = self._position_us
             if self._status == "Playing" and self._position_started is not None:
                 pos += int((time.monotonic() - self._position_started) * 1_000_000)
-            if 0 < self._length < UNKNOWN_LENGTH_US:
-                pos = min(pos, self._length)
+            limit = (
+                self._file_length
+                if 0 < self._file_length < UNKNOWN_LENGTH_US
+                else self._length
+            )
+            if 0 < limit < UNKNOWN_LENGTH_US:
+                pos = min(pos, limit)
             return max(0, int(pos))
 
         @property
@@ -267,28 +284,45 @@ let
             if raw == self._raw:
                 return
             self._raw = raw
+            self._pending = None
+            self._index = None
             if not raw:
+                self._path = None
+                self._file_length = UNKNOWN_LENGTH_US
                 self.set_metadata("Mixxx", "")
                 return
             title, artist = split_track(raw)
-            canon = lrclib_lookup(title, artist)
+            pid = mixxx_pid()
+            path = current_track_path(raw, artist, title, pid)
+            self._path = path
+            self._pid = pid
+            # Los tags del archivo son mas confiables que el titulo de la
+            # ventana: Mixxx lo corta con " - " y pierde artistas compuestos.
+            f_artist, f_title, f_album, file_length = track_meta(path)
+            artist = f_artist or artist
+            title = f_title or title
+            self._file_length = file_length or UNKNOWN_LENGTH_US
+            canon = lrclib_lookup(title, artist, f_album, file_length)
             if canon:
                 self.set_metadata(*canon)
             else:
-                self.set_metadata(title, artist)
-            # La caratula se extrae en un hilo: hacerlo aca bloqueaba el loop de
-            # GLib (hasta 15s si ffmpeg se cuelga) y el servicio dejaba de
-            # responder en el bus con la metadata vieja.
+                self.set_metadata(title, artist, f_album, self._file_length)
+            # Indice de posicion y caratula en un hilo: ffprobe/ffmpeg pueden
+            # tardar y bloquearian el loop de GLib (la metadata vieja quedaba
+            # publicada).
             threading.Thread(
-                target=self._load_art, args=(raw, artist, title), daemon=True
+                target=self._load_track_assets, args=(raw, path), daemon=True
             ).start()
 
-        def _load_art(self, raw, artist, title):
-            GLib.idle_add(
-                self._apply_art,
-                raw,
-                cover_url(current_track_path(raw, artist, title)),
-            )
+        def _load_track_assets(self, raw, path):
+            GLib.idle_add(self._apply_index, raw, position_index(path))
+            GLib.idle_add(self._apply_art, raw, cover_url(path))
+
+        def _apply_index(self, raw, index):
+            # Descarta el indice si la pista cambio mientras se construia.
+            if raw != self._raw:
+                return
+            self._index = index
 
         def _apply_art(self, raw, art):
             # Descarta el resultado si la pista cambio mientras se extraia.
@@ -300,6 +334,37 @@ let
                 {"Metadata": self.Metadata},
                 [],
             )
+
+        def sync_position(self):
+            # La posicion audible se deduce del archivo que Mixxx esta
+            # leyendo: el offset del fd se mapea a tiempo con el indice de
+            # paquetes. Detecta restarts/seeks (que el titulo de ventana no
+            # cambia) y reancla el reloj; sin esto la letra seguia corriendo
+            # tras reiniciar la pista.
+            if not self._path or not self._index:
+                return
+            offset = file_pos(self._path, self._pid)
+            if offset is None:
+                return
+            mapped = map_position(self._index, offset)
+            clock = self.Position / 1_000_000
+            now = time.monotonic()
+            if abs(mapped - clock) > 5:
+                # Un seek real persiste dos polls; los saltos del cache de
+                # Mixxx (cues/loops) vuelven solos y se descartan.
+                if self._pending is not None and abs(mapped - self._pending) <= 2:
+                    self._pending = None
+                    self._set_position(mapped, now)
+                    self.Seeked(int(max(0, mapped) * 1_000_000))
+                else:
+                    self._pending = mapped
+                return
+            self._pending = None
+            self._set_position(mapped, now)
+
+        def _set_position(self, seconds, now):
+            self._position_us = int(max(0.0, seconds) * 1_000_000)
+            self._position_started = now if self._status == "Playing" else None
 
 
     def mixxx_states():
@@ -466,33 +531,43 @@ let
         return files
 
 
-    def track_tags(path):
-        # (artist, title) de los tags embebidos; ("", "") si el archivo no
-        # tiene metadatos. Mixxx titula desde estos mismos tags.
+    def track_meta(path):
+        # Tags embebidos + duracion real del archivo. Vacios si no hay
+        # metadatos (p.ej. opus ripeado sin tags): en ese caso Mixxx titula
+        # desde el nombre y la duracion se toma de lrclib o queda desconocida.
+        if not path:
+            return "", "", "", 0
         try:
             audio = mutagen.File(path, easy=True)
         except Exception:
-            return "", ""
-        if audio is None or not audio.tags:
-            return "", ""
+            return "", "", "", 0
+        if audio is None:
+            return "", "", "", 0
+        tags = audio.tags or {}
 
         def first(key):
-            value = audio.tags.get(key)
-            return str(value[0]) if value else ""
+            value = tags.get(key)
+            return str(value[0]).strip() if value else ""
 
-        return first("artist"), first("title")
+        length = getattr(audio.info, "length", 0) or 0
+        return (
+            first("artist"),
+            first("title"),
+            first("album"),
+            int(round(length * 1_000_000)) if length else 0,
+        )
 
 
-    def current_track_path(raw, artist, title):
+    def current_track_path(raw, artist, title, pid=None):
         # Ruta de la pista viva, sin DB: se busca entre los archivos abiertos
         # por Mixxx el que coincide con el titulo de su ventana, primero por
         # tags embebidos y despues por nombre de archivo (Mixxx titula desde
         # el filename cuando el opus no tiene tags).
-        candidates = playing_files(mixxx_pid())
+        candidates = playing_files(pid or mixxx_pid())
         if not candidates:
             return None
         for path in candidates:
-            if track_tags(path) == (artist, title):
+            if track_meta(path)[:2] == (artist, title):
                 return path
         stem = raw.rsplit(" | ", 1)[0].strip()
         for path in candidates:
@@ -502,6 +577,69 @@ let
         if len(candidates) == 1:
             return candidates[0]
         return None
+
+
+    def file_pos(path, pid=None):
+        # Offset de lectura del fd con el que Mixxx tiene abierto el archivo.
+        if not path or not pid:
+            return None
+        try:
+            fds = os.listdir("/proc/%d/fd" % pid)
+        except OSError:
+            return None
+        for fd in fds:
+            try:
+                if os.readlink("/proc/%d/fd/%s" % (pid, fd)) != path:
+                    continue
+                with open("/proc/%d/fdinfo/%s" % (pid, fd)) as info:
+                    for line in info:
+                        if line.startswith("pos:"):
+                            return int(line.split()[1])
+            except (OSError, ValueError):
+                continue
+        return None
+
+
+    def position_index(path):
+        # Indice byte->tiempo del stream de audio: una linea por paquete de
+        # ffprobe. Permite traducir el offset del fd a tiempo de reproduccion
+        # (los contenedores VBR no se pueden mapear por bitrate promedio).
+        if not path:
+            return None
+        try:
+            out = subprocess.run(
+                [
+                    FFPROBE, "-v", "error", "-select_streams", "a:0",
+                    "-show_entries", "packet=pts_time,pos",
+                    "-of", "csv=p=0", path,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=True,
+            ).stdout
+        except Exception:
+            return None
+        points = []
+        for line in out.splitlines():
+            time_s, _, offset = line.partition(",")
+            try:
+                time_s = float(time_s)
+                offset = int(offset.rstrip(","))
+            except ValueError:
+                continue
+            if time_s < 0 or offset < 0:
+                continue
+            points.append((offset, time_s))
+        if not points:
+            return None
+        points.sort()
+        return ([p for p, _ in points], [t for _, t in points])
+
+
+    def map_position(index, offset):
+        idx = bisect.bisect_right(index[0], offset) - 1
+        return index[1][idx] if idx >= 0 else 0.0
 
 
     def cover_url(path):
@@ -542,12 +680,12 @@ let
         return "file://" + urllib.parse.quote(dest)
 
 
-    def lrclib_lookup(title, artist):
-        # ponytail: techo conocido = una petición HTTPS a lrclib por cambio de
-        # pista (cacheada por título crudo). Necesaria porque Mixxx no expone
-        # tags canónicos ni duración: sin esto Caelestia pide lrclib /get con el
-        # artista scrapeado y una duración falsa, y da 404 siempre. Devuelve
-        # (title, artist, album, length_us) canónicos, o None si no hay match.
+    def lrclib_lookup(title, artist, album, file_length):
+        # Una peticion HTTPS por cambio de pista. Devuelve metadata canonica
+        # (title, artist, album, length_us) o None. Entre los resultados con
+        # letra sincronizada se elige el de duracion mas cercana al archivo:
+        # asi Caelestia pide la version correcta (remaster/live/edit) y no la
+        # primera que aparezca, que era la causa de la letra desincronizada.
         params = {"track_name": title}
         if artist:
             params["artist_name"] = artist
@@ -561,18 +699,34 @@ let
         if not isinstance(results, list) or not results:
             return None
 
-        # Caelestia solo carga letra SINCRONIZADA de lrclib; priorízala.
-        best = next((x for x in results if x.get("syncedLyrics")), results[0])
+        synced = [x for x in results if x.get("syncedLyrics")]
+        if not synced:
+            # Caelestia solo usa letra sincronizada; sin ella conviene publicar
+            # los tags reales para que su propio /get busque la version.
+            return None
+        file_seconds = file_length / 1_000_000 if file_length else 0
+
+        def distance(item):
+            duration = item.get("duration")
+            if not file_seconds or not isinstance(duration, (int, float)):
+                return 0
+            return abs(duration - file_seconds)
+
+        best = min(synced, key=distance)
+        # Fuera de +/-10 s es otra version (live, extended, remix): mejor no
+        # inyectar una letra que va a estar corrida.
+        if file_seconds and distance(best) > 10:
+            return None
         duration = best.get("duration")
         length_us = (
             int(round(duration * 1_000_000))
             if isinstance(duration, (int, float)) and duration > 0
-            else UNKNOWN_LENGTH_US
+            else (file_length or UNKNOWN_LENGTH_US)
         )
         return (
             best.get("trackName") or title,
             best.get("artistName") or artist,
-            best.get("albumName") or "",
+            best.get("albumName") or album,
             length_us,
         )
 
@@ -597,6 +751,7 @@ let
         # devuelve cualquier cosa (visto: "1 Pound Fish Mixxx" de tokold) y el
         # panel mostraba una canción que no existe.
         player.update_track(None if bare else title)
+        player.sync_position()
         return True
 
 
