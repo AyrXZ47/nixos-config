@@ -275,7 +275,7 @@ let
 
         def _load_art(self, raw, artist, title):
             GLib.idle_add(
-                self._apply_art, raw, cover_url(library_track(artist, title))
+                self._apply_art, raw, cover_url(library_track(raw, artist, title))
             )
 
         def _apply_art(self, raw, art):
@@ -396,24 +396,43 @@ let
         return track, ""
 
 
-    def library_track(artist, title):
+    def library_track(raw, artist, title):
         # Devuelve (id, ruta) de la pista en la DB de Mixxx. El id nombra el
         # archivo de caratula cacheado: si la URL no cambia entre pistas, Qt
         # sirve la imagen vieja de su cache (CoverArt.qml usa FadeImage).
         # Artista+titulo del titulo de ventana son los mismos tags que Mixxx
         # guardo en su DB, asi que matchean directo. Read-only: Mixxx tiene la
         # DB abierta mientras suena la pista.
+        #
+        # Fallback por nombre de archivo: si el track no tiene tags (o Mixxx
+        # titula desde el nombre, p.ej. un opus sin metadatos), el titulo de
+        # ventana trae sufijos que la DB no guarda ("(2015 Remaster)") y el
+        # match exacto falla -> salia el logo en vez de la caratula. El titulo
+        # crudo de la ventana es el nombre de archivo sin extension.
         if not artist or not title:
             return None
         try:
             con = sqlite3.connect("file:" + MIXDB + "?mode=ro", uri=True)
             try:
-                row = con.execute(
+                sql = (
                     "select l.id, tl.location from library l"
                     " join track_locations tl on tl.id = l.location"
-                    " where l.artist = ? and l.title = ? limit 1",
+                )
+                row = con.execute(
+                    sql + " where l.artist = ? and l.title = ? limit 1",
                     (artist, title),
                 ).fetchone()
+                if row is None and raw:
+                    # substr(...) en vez de LIKE: el titulo puede traer % o _
+                    # y LIKE los tomaria como comodines. Se corta el sufijo
+                    # " | Mixxx" del titulo de ventana.
+                    stem = raw.rsplit(" | ", 1)[0].strip()
+                    row = con.execute(
+                        sql
+                        + " where substr(tl.filename, 1, length(?1) + 1)"
+                        " = ?1 || '.' limit 1",
+                        (stem,),
+                    ).fetchone()
             finally:
                 con.close()
         except sqlite3.Error:
