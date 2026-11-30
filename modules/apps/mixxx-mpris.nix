@@ -13,8 +13,9 @@ let
   # de Caelestia pinta ese mismo dato (Hypr.activeToplevel.title). Se reusa
   # (via `hyprctl -j clients`) para que el panel de media muestre la pista.
   #
-  # Caratula: la DB de Mixxx (mixxxdb.sqlite) mapea artista+titulo a la ruta del
-  # archivo, y la imagen sale de los tags embebidos del propio archivo. Sin red.
+  # Caratula: sale de la imagen embebida en el archivo que Mixxx tiene abierto
+  # (los fds de su proceso, uno por deck). No hay DB ni red de por medio: si el
+  # archivo no trae imagen, se cae al logo de Mixxx.
   #
   # ponytail: techo conocido = heuristica de PipeWire + scraping del titulo de
   # ventana. El estado se deduce del state del nodo Stream/Output/Audio cuyo
@@ -25,17 +26,22 @@ let
   # sin tocar el audio. Si algun dia Mixxx expone MPRIS nativo (PR upstream
   # #15754), borrar este modulo.
   mixxxMpris = pkgs.writers.writePython3Bin "mixxx-mpris" {
-    libraries = [ pkgs.python3Packages.pydbus pkgs.python3Packages.pygobject3 ];
+    libraries = [
+      pkgs.python3Packages.pydbus
+      pkgs.python3Packages.pygobject3
+      pkgs.python3Packages.mutagen
+    ];
   } ''
+    import hashlib
     import json
     import os
-    import sqlite3
     import subprocess
     import threading
     import time
     import urllib.parse
     import urllib.request
 
+    import mutagen
     import pydbus
     from pydbus.generic import signal
     from gi.repository import GLib
@@ -47,7 +53,11 @@ let
         "file:///run/current-system/sw/share/icons/hicolor/256x256/apps/mixxx.png"
     )
     COVER_DIR = os.path.expanduser("~/.cache/mixxx-mpris")
-    MIXDB = os.path.expanduser("~/.mixxx/mixxxdb.sqlite")
+    # Extensiones que Mixxx abre como pista: solo esos fds cuentan.
+    AUDIO_EXTS = (
+        ".opus", ".ogg", ".mp3", ".flac", ".m4a", ".mp4", ".wav", ".aiff",
+        ".aif", ".wma",
+    )
     FFMPEG = "${pkgs.ffmpeg}/bin/ffmpeg"  # noqa: E501 (store path)
 
     # Duración "desconocida" en microsegundos: > INT_MAX segundos, el umbral con
@@ -275,7 +285,9 @@ let
 
         def _load_art(self, raw, artist, title):
             GLib.idle_add(
-                self._apply_art, raw, cover_url(library_track(raw, artist, title))
+                self._apply_art,
+                raw,
+                cover_url(current_track_path(raw, artist, title)),
             )
 
         def _apply_art(self, raw, art):
@@ -396,62 +408,118 @@ let
         return track, ""
 
 
-    def library_track(raw, artist, title):
-        # Devuelve (id, ruta) de la pista en la DB de Mixxx. El id nombra el
-        # archivo de caratula cacheado: si la URL no cambia entre pistas, Qt
-        # sirve la imagen vieja de su cache (CoverArt.qml usa FadeImage).
-        # Artista+titulo del titulo de ventana son los mismos tags que Mixxx
-        # guardo en su DB, asi que matchean directo. Read-only: Mixxx tiene la
-        # DB abierta mientras suena la pista.
-        #
-        # Fallback por nombre de archivo: si el track no tiene tags (o Mixxx
-        # titula desde el nombre, p.ej. un opus sin metadatos), el titulo de
-        # ventana trae sufijos que la DB no guarda ("(2015 Remaster)") y el
-        # match exacto falla -> salia el logo en vez de la caratula. El titulo
-        # crudo de la ventana es el nombre de archivo sin extension.
-        if not artist or not title:
-            return None
+    def mixxx_pid():
+        # PID de Mixxx segun PipeWire. No hace falta matchear el nombre del
+        # proceso: el nodo de audio que publica Mixxx y el cliente del mismo
+        # bus comparten client.id, y el cliente trae application.process.id.
         try:
-            con = sqlite3.connect("file:" + MIXDB + "?mode=ro", uri=True)
-            try:
-                sql = (
-                    "select l.id, tl.location from library l"
-                    " join track_locations tl on tl.id = l.location"
-                )
-                row = con.execute(
-                    sql + " where l.artist = ? and l.title = ? limit 1",
-                    (artist, title),
-                ).fetchone()
-                if row is None and raw:
-                    # substr(...) en vez de LIKE: el titulo puede traer % o _
-                    # y LIKE los tomaria como comodines. Se corta el sufijo
-                    # " | Mixxx" del titulo de ventana.
-                    stem = raw.rsplit(" | ", 1)[0].strip()
-                    row = con.execute(
-                        sql
-                        + " where substr(tl.filename, 1, length(?1) + 1)"
-                        " = ?1 || '.' limit 1",
-                        (stem,),
-                    ).fetchone()
-            finally:
-                con.close()
-        except sqlite3.Error:
+            raw = subprocess.run(
+                ["pw-dump"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=True,
+            ).stdout
+            objects = json.loads(raw)
+        except Exception:
             return None
-        return row
+        client_ids = set()
+        for obj in objects:
+            if obj.get("type") != "PipeWire:Interface:Node":
+                continue
+            props = (obj.get("info") or {}).get("props") or {}
+            if "mixxx" in str(props.get("application.name", "")).lower():
+                client_ids.add(props.get("client.id"))
+        for obj in objects:
+            if (
+                obj.get("type") != "PipeWire:Interface:Client"
+                or obj.get("id") not in client_ids
+            ):
+                continue
+            props = (obj.get("info") or {}).get("props") or {}
+            pid = props.get("application.process.id") or props.get(
+                "pipewire.sec.pid"
+            )
+            if pid:
+                return int(pid)
+        return None
 
 
-    def cover_url(track):
+    def playing_files(pid):
+        # Archivos de audio que Mixxx tiene abiertos: uno por deck cargado, no
+        # solo el que suena. Se desambigua contra el titulo de la ventana.
+        if not pid:
+            return []
+        try:
+            fds = os.listdir("/proc/%d/fd" % pid)
+        except OSError:
+            return []
+        files = []
+        for fd in fds:
+            try:
+                path = os.readlink("/proc/%d/fd/%s" % (pid, fd))
+            except OSError:
+                continue
+            if path.lower().endswith(AUDIO_EXTS) and os.path.isfile(path):
+                if path not in files:
+                    files.append(path)
+        return files
+
+
+    def track_tags(path):
+        # (artist, title) de los tags embebidos; ("", "") si el archivo no
+        # tiene metadatos. Mixxx titula desde estos mismos tags.
+        try:
+            audio = mutagen.File(path, easy=True)
+        except Exception:
+            return "", ""
+        if audio is None or not audio.tags:
+            return "", ""
+
+        def first(key):
+            value = audio.tags.get(key)
+            return str(value[0]) if value else ""
+
+        return first("artist"), first("title")
+
+
+    def current_track_path(raw, artist, title):
+        # Ruta de la pista viva, sin DB: se busca entre los archivos abiertos
+        # por Mixxx el que coincide con el titulo de su ventana, primero por
+        # tags embebidos y despues por nombre de archivo (Mixxx titula desde
+        # el filename cuando el opus no tiene tags).
+        candidates = playing_files(mixxx_pid())
+        if not candidates:
+            return None
+        for path in candidates:
+            if track_tags(path) == (artist, title):
+                return path
+        stem = raw.rsplit(" | ", 1)[0].strip()
+        for path in candidates:
+            if os.path.splitext(os.path.basename(path))[0] == stem:
+                return path
+        # Un solo archivo abierto: no hay ambiguedad posible.
+        if len(candidates) == 1:
+            return candidates[0]
+        return None
+
+
+    def cover_url(path):
         # ponytail: techo conocido = un ffmpeg por cambio de pista (copia el
         # stream de imagen embebido en opus/flac/mp3 a un jpg cacheado). Si la
         # pista no trae imagen o algo falla, se cae al logo de Mixxx. El -f
         # image2 es necesario: la extension .tmp no le alcanza a ffmpeg para
-        # inferir el muxer de salida.
-        if not track:
+        # inferir el muxer de salida. El nombre lleva hash de ruta + mtime: si
+        # se retagea el archivo con otra caratula, la URL cambia y Qt no sirve
+        # la imagen vieja de su cache (CoverArt.qml usa FadeImage).
+        if not path:
             return FALLBACK_ART_URL
-        track_id, path = track
-        if not os.path.isfile(path):
+        try:
+            st = os.stat(path)
+        except OSError:
             return FALLBACK_ART_URL
-        dest = os.path.join(COVER_DIR, "cover-" + str(track_id) + ".jpg")
+        key = hashlib.sha1(path.encode("utf-8", "surrogateescape")).hexdigest()
+        dest = os.path.join(COVER_DIR, "cover-%s-%d.jpg" % (key[:12], st.st_mtime))
         tmp = dest + ".tmp"
         try:
             os.makedirs(COVER_DIR, exist_ok=True)
