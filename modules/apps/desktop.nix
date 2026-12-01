@@ -29,6 +29,30 @@
       # (EOL). `glib` (gio) viaja en home/default.nix para el trash del sistema.
       pkgs.obsidian
     ];
+
+    # ── Ferdium: UDP de WebRTC (Discord) ─────────────────────────────────────
+    # Ferdium trae `webRTCIPHandlingPolicy = "disable_non_proxied_udp"` en sus
+    # defaults (verificado en el app.asar de 7.2.3: `const n =
+    # "disable_non_proxied_udp"` y `webRTCIPHandlingPolicy: n`). Eso es Chromium
+    # mandando el UDP de WebRTC *solo* por un proxy; sin proxy configurado no
+    # hay candidato ICE. Sintoma exacto: la señalización (WSS/TCP 443) conecta,
+    # Discord muestra la llamada como unida, la cámara local se ve y el anillo
+    # de "estás hablando" se enciende (todo es local), pero no entra ni sale
+    # audio ni vídeo — nadie te ve, nadie te oye, vos no oís a nadie. Brave, con
+    # la política por default, funciona, y eso despista (parece un problema de
+    # red). Verificado 2026-12-01 en pc: ningún socket UDP de ferdium contra los
+    # SFU de Discord, y STUN respondiendo por IPv4 e IPv6 desde el mismo host.
+    # Se corrige a "default" (UDP directo) en cada activación y SOLO si sigue en
+    # el valor roto: si algún día elegís otra política a mano, no se toca.
+    home.activation.ferdium-webrtc-udp = ''
+      ferdium_settings="$HOME/.config/Ferdium/config/settings.json"
+      if [ -f "$ferdium_settings" ] &&
+        ${pkgs.jq}/bin/jq -e '.webRTCIPHandlingPolicy == "disable_non_proxied_udp"' "$ferdium_settings" >/dev/null 2>&1; then
+        ferdium_tmp="$(mktemp)"
+        ${pkgs.jq}/bin/jq '.webRTCIPHandlingPolicy = "default"' "$ferdium_settings" >"$ferdium_tmp" &&
+          mv "$ferdium_tmp" "$ferdium_settings"
+      fi
+    '';
   };
 
   # OnlyOffice reemplaza a LibreOffice. El módulo (no solo el paquete) pasa
