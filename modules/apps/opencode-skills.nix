@@ -177,6 +177,8 @@ in
     ".config/opencode/skills/json-canvas".source = "${obsidianSkills}/plugins/obsidian/skills/json-canvas";
     ".config/opencode/skills/dotpm".source = ./opencode-skills/dotpm;
     ".config/opencode/skills/vault".source = ./opencode-skills/vault;
+    ".config/opencode/skills/mantenimiento".source = ./opencode-skills/mantenimiento;
+    ".config/opencode/commands/mantenimiento.md".source = ./opencode-skills/mantenimiento-command.md;
     ".config/opencode/AGENTS.md".text = globalAgents;
   } // builtins.listToAttrs (map
     (name: {

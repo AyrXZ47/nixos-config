@@ -10,9 +10,10 @@ let
   #   mantenimiento-fleet status   -> estado de cada host
   #   mantenimiento-fleet audit    -> audit de cada host
   #   mantenimiento-fleet upgrade  -> git pull + rebuild en cada host
-  #   mantenimiento-fleet all      -> trim/scrub/gc/optimise/smart en cada host
+  #   mantenimiento-fleet all      -> trim/scrub/gc/optimise/smart/limpieza
   #   mantenimiento-fleet fwupd    -> firmware pendiente (solo lista, no flashea)
-  #   mantenimiento-fleet full     -> pull + check + upgrade + all + fwupd + tmp
+  #   mantenimiento-fleet full     -> pull + check + upgrade + all + fwupd
+  # `all` ya incluye la limpieza atomica (tmp, caches, papelera, journal).
   #
   # Requisitos: Tailscale arriba y la clave SSH de este host autorizada en los
   # demás (modules/core/user.nix declara las de laptop y pc; server/vm las
@@ -48,7 +49,7 @@ let
         fwupd)
           echo 'sudo -n /run/current-system/sw/bin/mantenimiento fwupd' ;;
         full)
-          echo 'set -e; cd "$HOME/workspaces/nixos-config"; git pull --ff-only; sudo -n /run/current-system/sw/bin/mantenimiento upgrade; sudo -n /run/current-system/sw/bin/mantenimiento all; sudo -n /run/current-system/sw/bin/mantenimiento fwupd || true; find /tmp -maxdepth 1 -user "$(id -un)" -mtime +1 -exec rm -rf {} + 2>/dev/null || true' ;;
+          echo 'set -e; cd "$HOME/workspaces/nixos-config"; git pull --ff-only; sudo -n /run/current-system/sw/bin/mantenimiento upgrade; sudo -n /run/current-system/sw/bin/mantenimiento all; sudo -n /run/current-system/sw/bin/mantenimiento fwupd || true' ;;
       esac
     }
 
@@ -68,8 +69,7 @@ let
           set -e; cd "$repo"; git pull --ff-only
           sudo -n /run/current-system/sw/bin/mantenimiento upgrade
           sudo -n /run/current-system/sw/bin/mantenimiento all
-          sudo -n /run/current-system/sw/bin/mantenimiento fwupd || true
-          find /tmp -maxdepth 1 -user "$(id -un)" -mtime +1 -exec rm -rf {} + 2>/dev/null || true ;;
+          sudo -n /run/current-system/sw/bin/mantenimiento fwupd || true ;;
       esac
     }
 

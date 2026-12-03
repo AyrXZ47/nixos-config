@@ -620,14 +620,20 @@ nix flake update                              # bump inputs
 nix flake check                               # evaluate all hosts
 ```
 
-No cleanup timers run in background any more (see Performance & Tuning). When a
-host needs maintenance, run this by hand:
+No cleanup timers run in background any more (see Performance & Tuning). The
+standard is the `mantenimiento` protocol: ask an agent "dale mantenimiento a mis
+hosts" (skill `mantenimiento`) or run it by hand from pc/laptop:
 
 ```bash
-sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +3  # keep 3
-sudo nix-collect-garbage                                             # free store
-sudo nix-store --optimise                                            # dedup store
+nix flake update && nix flake check
+git add -A && git commit -m "chore(update): bump inputs" && git push
+mantenimiento-fleet full   # pull + rebuild + all + fwupd, en todos los hosts online
 ```
+
+`mantenimiento all` is trim + scrub + prune generations + GC + optimise + short
+SMART **+ atomic cleanup** (journal >30d, /tmp >2d and /var/tmp >7d excluding
+open files, trash, thumbnails >30d, uv/npm/pnpm caches). `deploy <host>` only
+rebuilds; it does not update inputs or clean.
 
 `nix-collect-garbage -d` is NOT the same thing: `--delete-old` drops *every* old
 generation (no rollback left). Use it only when you mean it.

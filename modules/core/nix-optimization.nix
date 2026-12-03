@@ -22,6 +22,55 @@ let
     nvme=/dev/nvme0
     [ -e "$nvme" ] || nvme=$(ls /dev/nvme[0-9] 2>/dev/null | head -1 || true)
 
+    # ── Limpieza atomica: paso 6/6 de `all`, o `mantenimiento limpieza` ─────
+    # Borra SOLO lo regenerable: journal viejo, /tmp y /var/tmp por edad,
+    # papelera, thumbnails y caches de herramientas. Nunca toca archivos de
+    # menos de 2 dias (una app abierta puede estar usandolos), ni los dirs que
+    # X/sessiond crean una vez y mantienen abiertos, ni el estado vivo del
+    # harness de agentes (/tmp/opencode).
+    limpiar_tmp() {
+      local dir="$1" dias="$2"
+      [ -d "$dir" ] || return 0
+      find "$dir" -maxdepth 1 -mindepth 1 -mtime +"$dias" \
+        ! -name '.X11-unix' ! -name '.ICE-unix' ! -name '.XIM-unix' \
+        ! -name '.font-unix' ! -name '.X*-lock' ! -name 'systemd-private-*' \
+        ! -name 'opencode' \
+        -exec rm -rf -- {} + 2>/dev/null || true
+    }
+
+    limpiar_usuario() {
+      local user="$1" home="$2"
+      local path="$home/.nix-profile/bin:/etc/profiles/per-user/$user/bin:/run/current-system/sw/bin"
+      # uv ya no esta instalado en ningun host: sus ~19 GiB de cache son
+      # basura huerfana. Si alguna vez vuelve el binario, se pruna en vez de
+      # borrar todo (los paquetes en uso sobreviven).
+      if ! runuser -u "$user" -- env PATH="$path" bash -c 'command -v uv' >/dev/null 2>&1; then
+        rm -rf "$home/.cache/uv"
+      fi
+      runuser -u "$user" -- env HOME="$home" PATH="$path" bash -c '
+        set -u
+        rm -rf -- "$HOME/.local/share/Trash/files"/* "$HOME/.local/share/Trash/info"/* 2>/dev/null || true
+        find "$HOME/.cache/thumbnails" -type f -mtime +30 -delete 2>/dev/null || true
+        command -v uv  >/dev/null 2>&1 && uv cache prune      >/dev/null 2>&1 || true
+        command -v npm >/dev/null 2>&1 && npm cache clean --force >/dev/null 2>&1 || true
+        command -v pnpm >/dev/null 2>&1 && pnpm store prune -y >/dev/null 2>&1 || true
+      ' || true
+    }
+
+    limpieza_atomica() {
+      local user="''${SUDO_USER:-yovick}"
+      local home antes despues
+      home="$(getent passwd "$user" | cut -d: -f6)"
+      antes=$(df --output=used -k / | tail -1)
+      journalctl --vacuum-time=30d 2>/dev/null | tail -1 || true
+      limpiar_tmp /tmp 2
+      limpiar_tmp /var/tmp 7
+      if [ -n "$home" ] && [ -d "$home" ]; then limpiar_usuario "$user" "$home"; fi
+      despues=$(df --output=used -k / | tail -1)
+      echo "disco liberado: $(( (antes - despues) / 1024 )) MiB (aprox)"
+      echo "caches: uv/npm/pnpm prune, papelera vacia, thumbnails >30d, journal >30d"
+    }
+
     case "''${1:-}" in
       audit)
         echo "== sistema =="; readlink /run/current-system
@@ -30,6 +79,10 @@ let
         nix-env -p /nix/var/nix/profiles/system --list-generations | tail -8
         echo "== errores de este boot =="
         journalctl -p err -b --no-pager | tail -12
+        echo "== tmp y caches =="
+        u="''${SUDO_USER:-yovick}"; h="$(getent passwd "$u" | cut -d: -f6)"
+        du -sh /tmp /var/tmp "$h/.cache" 2>/dev/null || true
+        journalctl --disk-usage 2>/dev/null || true
         ;;
       trim) fstrim -av ;;
       scrub) btrfs scrub start -B / && btrfs scrub status / ;;
@@ -50,13 +103,14 @@ let
         ;;
       # El flash real de firmware NO vive acá: un corte a mitad no lo cubre el
       # rollback de NixOS. Lo corre un humano con `sudo fwupdmgr update`.
+      limpieza) limpieza_atomica ;;
       clean|all)
-        echo "== 1/5 trim =="; fstrim -av
-        echo "== 2/5 scrub =="; btrfs scrub start -B /; btrfs scrub status /
-        echo "== 3/5 generaciones + gc =="
+        echo "== 1/6 trim =="; fstrim -av
+        echo "== 2/6 scrub =="; btrfs scrub start -B /; btrfs scrub status /
+        echo "== 3/6 generaciones + gc =="
         nix-env -p /nix/var/nix/profiles/system --delete-generations +3
         nix-collect-garbage
-        echo "== 4/5 optimise =="
+        echo "== 4/6 optimise =="
         # Un gcroot colgado (symlink a un path que el GC ya borro) hace fallar
         # `nix-store --optimise` con "getting status of ...: No such file".
         # Se podan ANTES, y si igual falla no corta el ritual: optimise es
@@ -68,7 +122,9 @@ let
           nix-store --verify 2>&1 | grep -iE "invalid|missing|disappear" | head -10
           echo "Para repararlo (una vez, como humano): sudo nix-store --verify --repair"
         }
-        echo "== 5/5 smart (test corto, no bloquea) =="; smartctl -t short "$nvme"
+        echo "== 5/6 smart (test corto, no bloquea) =="; smartctl -t short "$nvme"
+        echo "== 6/6 limpieza =="
+        limpieza_atomica
         ;;
       # Equivalente al `-Syyu`: aplica el repo tal como está en disco. NO hace
       # `nix flake update` ni `git pull`: eso lo corre el humano o el agente
@@ -88,7 +144,7 @@ let
         "$0" clean
         ;;
       *)
-        echo "uso: mantenimiento {audit|scrub-status|clean|all|full|upgrade|trim|scrub|gc|optimise|smart|smart-log|fwupd}" >&2
+        echo "uso: mantenimiento {audit|scrub-status|clean|all|full|upgrade|trim|scrub|gc|optimise|smart|smart-log|fwupd|limpieza}" >&2
         exit 2
         ;;
     esac

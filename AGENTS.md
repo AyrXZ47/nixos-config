@@ -54,9 +54,10 @@ un solo núcleo, y cualquier trabajo que tenga variante GPU usa la GPU.
   proceso CPU-only en un hilo si acepta `-j`.
 ## Lo que el agente hace solo y lo que NO (obligatorio)
 
-**Hace solo, sin preguntar:** `mantenimiento audit` y `mantenimiento all` (trim,
-scrub, poda, GC, optimise, test corto de NVMe) en cualquier host, `nix flake
-update`, `nix flake check`, commits y push del repo, `deploy <host>`.
+**Hace solo, sin preguntar:** `mantenimiento audit`, `mantenimiento all` y
+`mantenimiento-fleet full` (trim, scrub, poda, GC, optimise, SMART y limpieza
+atómica de tmp/cachés/papelera) en cualquier host, `nix flake update`,
+`nix flake check`, commits y push del repo, `deploy <host>`.
 
 **Nunca hace solo:** `fwupdmgr update` — el flash de firmware. Un corte a mitad
 no lo cubre el rollback de NixOS, así que lo corre el humano, con la máquina
