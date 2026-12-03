@@ -96,13 +96,19 @@ in
     enable = true;
     config = {
       default_sched = "scx_lavd";
-      # En bateria el modo --powersave del scheduler (empaqueta tareas en menos
-      # nucleos, deja al resto dormir) es justo lo que estira las horas. En AC
-      # el boost lo dan igual el EPP=performance y platform_profile=performance
-      # del script de arriba: aca se cambia DONDE se acomodan las tareas, no la
-      # freq. Para A/B en AC: scxctl set-mode gaming|lowlatency.
-      default_mode = "PowerSave";
-      scheds.scx_lavd.powersave_mode = [ "--powersave" ];
+      # OJO: PowerSave fijo empaquetaba tareas en menos nucleos TAMBIEN en AC.
+      # Con platform_profile=performance + EPP=performance, el scheduler seguia
+      # apilando un agente + Brave en pocos cores y eso se siente como stutter.
+      # Auto con --autopower lee el platform_profile: performance en AC,
+      # powersave en bateria (lo fija eppSwitch mas arriba). Sin daemon extra:
+      # el scheduler sigue el cambio de perfil en caliente.
+      # Para A/B manual: scxctl switch --mode Gaming|PowerSave|LowLatency.
+      default_mode = "Auto";
+      scheds.scx_lavd = {
+        auto_mode = [ "--autopower" ];
+        gaming_mode = [ "--performance" ];
+        powersave_mode = [ "--powersave" ];
+      };
     };
   };
 
