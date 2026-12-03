@@ -220,8 +220,8 @@ in
   # problemas que los timers de arriba). Por eso el timer sigue apagado.
   # El TRIM corre igual sin timer en los hosts con btrfs (pc y laptop), por la
   # via del propio filesystem: modules/core/btrfs.nix monta la raiz con
-  # `discard=async`, batcheado y sin ventana horaria. Importa sobre todo en la
-  # NVMe sin DRAM de la laptop, donde sin TRIM la escritura se degrada.
+  # `discard=async`, batcheado y sin ventana horaria. Importa sobre todo en
+  # NVMe, donde sin TRIM la escritura se degrada.
   # server/vm son ext4 y NO lo importan (el `discard` sincronico castiga).
   # El `fstrim -av` manual queda como extra en el mantenimiento (barato).
   services.fstrim.enable = false;
@@ -230,7 +230,7 @@ in
   # Se eliminaron las cuatro automatizaciones (nix.gc, trim-generations,
   # nix.optimise y system.autoUpgrade). Todas eran Persistent=true y la maquina
   # esta apagada en sus horarios, asi que hacian catch-up SIMULTANEO en el
-  # primer boot del dia: 9-10 min de GC + rebuild no-op sobre la NVMe sin DRAM,
+  # primer boot del dia: 9-10 min de GC + rebuild no-op sobre el NVMe,
   # compitiendo con el arranque de la sesion (laptop 2026-10-21: 10m29s de
   # userspace, con 5.5 min de nixos-upgrade clavado en "unpacking 1 channels").
   # autoUpgrade era no-op puro: `--upgrade` no hace nada en flakes y switcheaba

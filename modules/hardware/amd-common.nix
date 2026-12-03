@@ -47,12 +47,11 @@
     "amd_pstate=active"
     # GPU: desbloquea todo el rango de clocks/OC/fan vía /sys (no cambia nada solo)
     "amdgpu.ppfeaturemask=0xffffffff"
-    # NVMe sin DRAM: el APST apagado (nvme_core.default_ps_max_latency_us=0) y el
-    # writeback corto (vm.dirty_*) viven en nvme-dramless.nix, que importa SOLO la
-    # laptop (la S20G pasa alli tras el swap pc<->laptop). La pc tiene disco con DRAM.
-    # pcie_aspm=off ya NO vive aqui: es solo para pc (ADATA SATA) y server — ver
-    # amd-desktop.nix y hosts/server/configuration.nix. En la laptop ASPM off
-    # costaria bateria sin beneficio (la S20G esta cubierta por el APST off).
+    # NVMe: la laptop y la pc tienen disco CON DRAM (SN730 y el reemplazo de la
+    # XPG), asi que no hay APST ni writeback de emergencia. pcie_aspm=off ya NO
+    # vive aqui: es solo para pc (ADATA SATA) y server — ver amd-desktop.nix y
+    # hosts/server/configuration.nix. En la laptop ASPM off costaria bateria sin
+    # beneficio.
   ];
 
   # Con el watchdog activo, volcar los backtraces de TODAS las CPUs al

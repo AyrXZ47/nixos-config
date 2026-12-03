@@ -43,8 +43,8 @@
     # en watchdog timeout) volvio a ocurrir el 2026-08-01 con escritura sostenida.
     # En los ADATA DRAM-less (SATA, siguen en la pc) la gestion de enlace PCIe
     # (ASPM L0s/L1) tambien produce stalls de I/O silenciosos en AMD. La laptop NO
-    # lo hereda: ASPM off le costaria bateria sin beneficio (la S20G la cubre el
-    # default_ps_max_latency_us=0 de nvme-dramless.nix).
+    # lo hereda: ASPM off le costaria bateria sin beneficio (su SN730 con DRAM
+    # no necesita el APST recortado que tenia la vieja S20G).
     "pcie_aspm=off"
     # runpm=0: el suspend de runtime de la GPU se apaga desde el driver, antes
     # que cualquier servicio. 2026-11-22, con la salida HEADLESS (pc sin

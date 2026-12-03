@@ -13,7 +13,10 @@
     ../../modules/theming/theme-base.nix
     ../../modules/theming/plymouth.nix
     ../../modules/hardware/amd-laptop.nix
-    ../../modules/hardware/nvme-dramless.nix
+    # NVMe de la laptop: WDC PC SN730 (512 GB, CON DRAM). Ya no se importa
+    # nvme-dramless.nix (APST 25 ms + dirty 64/256 MB): esos limites eran para
+    # la XPG S20G sin DRAM y solo frenaban la escritura. La SN730 aguanta APST
+    # y writeback por defecto sin cuelgues.
     ../../modules/hardware/fingerprint.nix
     ../../modules/hardware/mtp.nix
     ../../modules/hardware/sdr.nix
