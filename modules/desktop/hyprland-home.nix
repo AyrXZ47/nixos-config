@@ -200,7 +200,7 @@ in
       hl.curve("overshot", { type = "bezier", points = { {0.05, 0.9}, {0.1, 1.05} } })
       -- Curvas de rebote: "bounce" es el bounce fuerte del viejo Wayle
       -- (workspace-bounce), "bounce-natural" lo suaviza. Se dejan definidas
-      -- ambas para probarlas en vivo con workspace-anim.sh (SUPER+ALT+A).
+      -- ambas para probarlas en vivo con workspace-anim.sh (SUPER+CTRL+A).
       hl.curve("bounce", { type = "bezier", points = { {0.05, 1.8}, {0.2, 1.0} } })
       hl.curve("bounce-natural", { type = "bezier", points = { {0.1, 1.4}, {0.3, 1.0} } })
 
@@ -209,7 +209,7 @@ in
       hl.animation({ leaf = "border", enabled = true, speed = 10, bezier = "default" })
       hl.animation({ leaf = "fade", enabled = true, speed = 7, bezier = "default" })
       -- Workspaces: slidefadevert + overshot, elegida por el humano con el
-      -- selector SUPER+ALT+A (ola 3). Las curvas "bounce"/"bounce-natural"
+      -- selector SUPER+CTRL+A (ola 3). Las curvas "bounce"/"bounce-natural"
       -- siguen definidas arriba para probar variantes en vivo.
       hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "overshot", style = "slidefadevert" })
 
@@ -315,6 +315,10 @@ in
       -----------------------
       ---- KEYBINDINGS ------
       -----------------------
+      -- Navegacion con SUPER+CTRL, no SUPER+ALT: al mantener Alt para cambiar
+      -- de workspace/monitor, la app enfocada recibe el Alt y despliega sus
+      -- menus internos (Archivo/Editar...). Ctrl da el mismo gesto sin que la
+      -- app lo interprete, y ademas queda alineado con el resto de Caelestia.
       hl.bind("SUPER + Backspace", hl.dsp.exec_cmd("kitty"))
       hl.bind("SUPER + F2", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/touchpad-toggle.sh"))
       -- Mirror/Extended: bindings DETERMINISTAS, sin toggle. SUPER+D es
@@ -326,8 +330,8 @@ in
       -- otro monitor y cada uno sigue mostrando lo suyo (lo que ya hacias a
       -- mano con el mouse). Verificado 2026-10-28: hl.dsp.focus({ monitor = "r" })
       -- funciona; "right" no (responde "monitor not found").
-      hl.bind("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }))
-      hl.bind("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }))
+      hl.bind("SUPER + CTRL + Right", hl.dsp.focus({ monitor = "r" }))
+      hl.bind("SUPER + CTRL + Left", hl.dsp.focus({ monitor = "l" }))
       -- rofi retirado: TODO pasa por el launcher de Caelestia (SUPER+CTRL+Space
       -- para apps, y `>ack` dentro del launcher para las acciones).
       -- Caelestia: launcher, dashboard, menu de sesion y utilities. Reemplazan
@@ -376,12 +380,12 @@ in
         hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
       end
 
-      -- SUPER+ALT+SHIFT+N: mover TODAS las ventanas del workspace ACTIVO al N
+      -- SUPER+CTRL+SHIFT+N: mover TODAS las ventanas del workspace ACTIVO al N
       -- (follow=true, estilo GNOME: la vista acompana a las ventanas).
       -- Compacta huecos de escritorios vacios navegando al destino.
       -- Para N>9, invocar el script a mano.
       for i = 1, 9 do
-        hl.bind("SUPER + ALT + SHIFT + " .. i, hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/workspace-move-all.sh " .. i))
+        hl.bind("SUPER + CTRL + SHIFT + " .. i, hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/workspace-move-all.sh " .. i))
       end
 
       -- Comunicación: muestra/oculta el workspace especial "communication".
@@ -405,7 +409,7 @@ in
 
       -- Screenshots (región / ventana / pantalla)
       hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("hyprshot -m region -o ~/Pictures/Screenshots"))
-      hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("hyprshot -m window -o ~/Pictures/Screenshots"))
+      hl.bind("SUPER + CTRL + P", hl.dsp.exec_cmd("hyprshot -m window -o ~/Pictures/Screenshots"))
       -- SUPER+P = captura inmediata del monitor activo sin interacción. "hyprshot
       -- -m output" a secas usa slurp -or (pide arrastrar/click); "-m active -m
       -- output" resuelve el monitor por hyprctl y captura al instante.
@@ -415,12 +419,12 @@ in
       hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 
       -- Deslizarse entre escritorios como GNOME (la animación slidevert está arriba).
-      hl.bind("SUPER + ALT + up", hl.dsp.focus({ workspace = "-1" }))
-      hl.bind("SUPER + ALT + down", hl.dsp.focus({ workspace = "+1" }))
+      hl.bind("SUPER + CTRL + up", hl.dsp.focus({ workspace = "-1" }))
+      hl.bind("SUPER + CTRL + down", hl.dsp.focus({ workspace = "+1" }))
 
       -- Selector de animación de workspaces (fuzzel): aplica en vivo con
       -- hyprctl eval. Temporal, vive hasta el próximo reload/rebuild.
-      hl.bind("SUPER + ALT + A", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/workspace-anim.sh"))
+      hl.bind("SUPER + CTRL + A", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/workspace-anim.sh"))
 
       -- Ratón: LMB arrastra (mover), RMB redimensiona (sin estos binds el config
       -- sobreescribe los defaults de Hyprland).
