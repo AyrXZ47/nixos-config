@@ -1,0 +1,2016 @@
+{
+    "controllers": [
+        {
+            "active_mode": 0,
+            "colors": [
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680
+            ],
+            "description": "ENE SMBus Device",
+            "display_name": "",
+            "flags": 2,
+            "leds": [
+                {
+                    "name": "DRAM LED 1"
+                },
+                {
+                    "name": "DRAM LED 2"
+                },
+                {
+                    "name": "DRAM LED 3"
+                },
+                {
+                    "name": "DRAM LED 4"
+                },
+                {
+                    "name": "DRAM LED 5"
+                },
+                {
+                    "name": "DRAM LED 6"
+                },
+                {
+                    "name": "DRAM LED 7"
+                },
+                {
+                    "name": "DRAM LED 8"
+                }
+            ],
+            "location": "I2C: SMBus PIIX4 adapter port 0 at 0b00 (/dev/i2c-0), address 0x72",
+            "modes": [
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 32,
+                    "name": "Direct",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 0,
+                    "name": "Off",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 32,
+                    "name": "Static",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 161,
+                    "name": "Breathing",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 33,
+                    "name": "Flashing",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1,
+                    "name": "Spectrum Cycle",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 3,
+                    "name": "Rainbow",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 163,
+                    "name": "Chase Fade",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 163,
+                    "name": "Chase",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1,
+                    "name": "Random Flicker",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                }
+            ],
+            "name": "ENE DRAM",
+            "serial": "",
+            "type": 1,
+            "vendor": "ENE",
+            "version": "AUDA0-E6K5-0101",
+            "zones": [
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 8,
+                    "leds_max": 8,
+                    "leds_min": 8,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "DRAM",
+                    "type": 1
+                }
+            ]
+        },
+        {
+            "active_mode": 0,
+            "colors": [
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680
+            ],
+            "description": "ENE SMBus Device",
+            "display_name": "",
+            "flags": 2,
+            "leds": [
+                {
+                    "name": "DRAM LED 1"
+                },
+                {
+                    "name": "DRAM LED 2"
+                },
+                {
+                    "name": "DRAM LED 3"
+                },
+                {
+                    "name": "DRAM LED 4"
+                },
+                {
+                    "name": "DRAM LED 5"
+                },
+                {
+                    "name": "DRAM LED 6"
+                },
+                {
+                    "name": "DRAM LED 7"
+                },
+                {
+                    "name": "DRAM LED 8"
+                }
+            ],
+            "location": "I2C: SMBus PIIX4 adapter port 0 at 0b00 (/dev/i2c-0), address 0x73",
+            "modes": [
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 32,
+                    "name": "Direct",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 0,
+                    "name": "Off",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 32,
+                    "name": "Static",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 161,
+                    "name": "Breathing",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 33,
+                    "name": "Flashing",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1,
+                    "name": "Spectrum Cycle",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 3,
+                    "name": "Rainbow",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 163,
+                    "name": "Chase Fade",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 163,
+                    "name": "Chase",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1,
+                    "name": "Random Flicker",
+                    "speed": 2,
+                    "speed_max": 0,
+                    "speed_min": 4
+                }
+            ],
+            "name": "ENE DRAM",
+            "serial": "",
+            "type": 1,
+            "vendor": "ENE",
+            "version": "AUDA0-E6K5-0101",
+            "zones": [
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 8,
+                    "leds_max": 8,
+                    "leds_min": 8,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "DRAM",
+                    "type": 1
+                }
+            ]
+        },
+        {
+            "active_mode": 0,
+            "colors": [
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680
+            ],
+            "description": "Gigabyte RGB Fusion 2 GPU Device",
+            "display_name": "",
+            "flags": 2,
+            "leds": [
+                {
+                    "name": "GPU zone 1"
+                },
+                {
+                    "name": "GPU zone 2"
+                },
+                {
+                    "name": "GPU zone 3"
+                },
+                {
+                    "name": "GPU zone 4"
+                },
+                {
+                    "name": "GPU zone 5"
+                }
+            ],
+            "location": "I2C: AMDGPU DM i2c OEM bus (/dev/i2c-7), address 0x55",
+            "modes": [
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 304,
+                    "name": "Direct",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 289,
+                    "name": "Pulse",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 305,
+                    "name": "Flash",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 305,
+                    "name": "Double Flash",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 17,
+                    "name": "Color Cycle",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 305,
+                    "name": "Gradient",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 273,
+                    "name": "Wave",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "colors_max": 8,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 337,
+                    "name": "Color Shift",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 99,
+                    "brightness_max": 99,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "colors_max": 3,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 337,
+                    "name": "Tricolor",
+                    "speed": 2,
+                    "speed_max": 5,
+                    "speed_min": 0
+                }
+            ],
+            "name": "Gigabyte Radeon RX 7600 GAMING OC 8G",
+            "serial": "",
+            "type": 2,
+            "vendor": "Gigabyte",
+            "version": "",
+            "zones": [
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 1,
+                    "leds_max": 1,
+                    "leds_min": 1,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "GPU zone 1",
+                    "type": 0
+                },
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 1,
+                    "leds_max": 1,
+                    "leds_min": 1,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "GPU zone 2",
+                    "type": 0
+                },
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 1,
+                    "leds_max": 1,
+                    "leds_min": 1,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "GPU zone 3",
+                    "type": 0
+                },
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 1,
+                    "leds_max": 1,
+                    "leds_min": 1,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "GPU zone 4",
+                    "type": 0
+                },
+                {
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 1,
+                    "leds_max": 1,
+                    "leds_min": 1,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "name": "GPU zone 5",
+                    "type": 0
+                }
+            ]
+        },
+        {
+            "active_mode": 0,
+            "colors": [
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680,
+                16711680
+            ],
+            "configuration": {
+                "configuration": {
+                    "overlay_enabled": false,
+                    "overlay_interval_ms": 5000,
+                    "overlay_port_1_subport_1_phase_1": "Off",
+                    "overlay_port_1_subport_1_phase_2": "Off",
+                    "overlay_port_1_subport_1_phase_3": "Off",
+                    "overlay_port_1_subport_1_phase_4": "Off",
+                    "overlay_port_1_subport_1_phase_5": "Off",
+                    "overlay_port_1_subport_1_phase_6": "Off",
+                    "overlay_port_2_subport_1_phase_1": "Off",
+                    "overlay_port_2_subport_1_phase_2": "Off",
+                    "overlay_port_2_subport_1_phase_3": "Off",
+                    "overlay_port_2_subport_1_phase_4": "Off",
+                    "overlay_port_2_subport_1_phase_5": "Off",
+                    "overlay_port_2_subport_1_phase_6": "Off",
+                    "overlay_port_3_subport_1_phase_1": "Off",
+                    "overlay_port_3_subport_1_phase_2": "Off",
+                    "overlay_port_3_subport_1_phase_3": "Off",
+                    "overlay_port_3_subport_1_phase_4": "Off",
+                    "overlay_port_3_subport_1_phase_5": "Off",
+                    "overlay_port_3_subport_1_phase_6": "Off",
+                    "port_1_gen2": true,
+                    "port_2_gen2": true,
+                    "port_3_gen2": true
+                },
+                "schema": {
+                    "overlay_enabled": {
+                        "default": false,
+                        "description": "Enable the controller-resident six-phase overlay when Custom mode is active.",
+                        "order": 20,
+                        "title": "Custom Overlay",
+                        "type": "bool"
+                    },
+                    "overlay_interval_ms": {
+                        "default": 5000,
+                        "description": "Overlay phase interval in milliseconds. Hardware resolution is 100 ms; MasterPlus uses 5000 ms.",
+                        "maximum": 25500,
+                        "minimum": 0,
+                        "order": 21,
+                        "title": "Overlay Phase Interval (ms)",
+                        "type": "integer"
+                    },
+                    "overlay_port_1_subport_1_phase_1": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 30,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 1",
+                        "type": "string"
+                    },
+                    "overlay_port_1_subport_1_phase_2": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 31,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 2",
+                        "type": "string"
+                    },
+                    "overlay_port_1_subport_1_phase_3": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 32,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 3",
+                        "type": "string"
+                    },
+                    "overlay_port_1_subport_1_phase_4": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 33,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 4",
+                        "type": "string"
+                    },
+                    "overlay_port_1_subport_1_phase_5": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 34,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 5",
+                        "type": "string"
+                    },
+                    "overlay_port_1_subport_1_phase_6": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 35,
+                        "title": "Port 1, Gen2 Subport 1 - Overlay Phase 6",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_1": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 36,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 1",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_2": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 37,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 2",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_3": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 38,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 3",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_4": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 39,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 4",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_5": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 40,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 5",
+                        "type": "string"
+                    },
+                    "overlay_port_2_subport_1_phase_6": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 41,
+                        "title": "Port 2, Gen2 Subport 1 - Overlay Phase 6",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_1": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 42,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 1",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_2": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 43,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 2",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_3": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 44,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 3",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_4": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 45,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 4",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_5": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 46,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 5",
+                        "type": "string"
+                    },
+                    "overlay_port_3_subport_1_phase_6": {
+                        "default": "Off",
+                        "description": "Controller-resident effect applied to this lighting channel during the selected Custom overlay phase.",
+                        "enum": [
+                            "Off",
+                            "Static",
+                            "Reload",
+                            "Recoil",
+                            "Breathing",
+                            "Refill"
+                        ],
+                        "order": 47,
+                        "title": "Port 3, Gen2 Subport 1 - Overlay Phase 6",
+                        "type": "string"
+                    },
+                    "port_1_gen2": {
+                        "default": true,
+                        "description": "Enable Gen2 device detection on this port. When disabled, the port operates as a manually sized Gen1 zone in OpenRGB's Zone Manager. Connected Gen2 devices may require a manual reset after switching the port to Gen1.",
+                        "order": 10,
+                        "title": "Port 1 - Gen2",
+                        "type": "bool"
+                    },
+                    "port_2_gen2": {
+                        "default": true,
+                        "description": "Enable Gen2 device detection on this port. When disabled, the port operates as a manually sized Gen1 zone in OpenRGB's Zone Manager. Connected Gen2 devices may require a manual reset after switching the port to Gen1.",
+                        "order": 11,
+                        "title": "Port 2 - Gen2",
+                        "type": "bool"
+                    },
+                    "port_3_gen2": {
+                        "default": true,
+                        "description": "Enable Gen2 device detection on this port. When disabled, the port operates as a manually sized Gen1 zone in OpenRGB's Zone Manager. Connected Gen2 devices may require a manual reset after switching the port to Gen1.",
+                        "order": 12,
+                        "title": "Port 3 - Gen2",
+                        "type": "bool"
+                    }
+                }
+            },
+            "description": "CoolerMaster LED Controller A1 Device",
+            "display_name": "",
+            "flags": 131074,
+            "leds": [
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 1"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 2"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 3"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 4"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 5"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 6"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 7"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 8"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 9"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 10"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 11"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 12"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 13"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 14"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 15"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 16"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 17"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 18"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 19"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 20"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 21"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 22"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 23"
+                },
+                {
+                    "name": "Port 1, Gen2 Subport 1, LED 24"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 1"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 2"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 3"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 4"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 5"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 6"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 7"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 8"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 9"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 10"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 11"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 12"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 13"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 14"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 15"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 16"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 17"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 18"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 19"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 20"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 21"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 22"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 23"
+                },
+                {
+                    "name": "Port 2, Gen2 Subport 1, LED 24"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 1"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 2"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 3"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 4"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 5"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 6"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 7"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 8"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 9"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 10"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 11"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 12"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 13"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 14"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 15"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 16"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 17"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 18"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 19"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 20"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 21"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 22"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 23"
+                },
+                {
+                    "name": "Port 3, Gen2 Subport 1, LED 24"
+                }
+            ],
+            "location": "HID: /dev/hidraw7",
+            "modes": [
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1056,
+                    "name": "Direct",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1297,
+                    "name": "Spectrum",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0
+                    ],
+                    "colors_max": 1,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 1360,
+                    "name": "Static",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0
+                    ],
+                    "colors_max": 1,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 1489,
+                    "name": "Reload",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0
+                    ],
+                    "colors_max": 1,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 1489,
+                    "name": "Recoil",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0
+                    ],
+                    "colors_max": 1,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 1489,
+                    "name": "Breathing",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 2,
+                    "colors": [
+                        0
+                    ],
+                    "colors_max": 1,
+                    "colors_min": 1,
+                    "direction": 0,
+                    "flags": 1489,
+                    "name": "Refill",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1297,
+                    "name": "Demo",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1297,
+                    "name": "Fill Flow",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 255,
+                    "brightness_max": 255,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1297,
+                    "name": "Rainbow",
+                    "speed": 2,
+                    "speed_max": 4,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 1,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1312,
+                    "name": "Custom",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 1280,
+                    "name": "Off",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                },
+                {
+                    "brightness": 0,
+                    "brightness_max": 0,
+                    "brightness_min": 0,
+                    "color_mode": 0,
+                    "colors_max": 0,
+                    "colors_min": 0,
+                    "direction": 0,
+                    "flags": 256,
+                    "name": "Multilayer",
+                    "speed": 0,
+                    "speed_max": 0,
+                    "speed_min": 0
+                }
+            ],
+            "name": "Cooler Master ARGB Gen 2 A1 V2",
+            "serial": "",
+            "type": 4,
+            "vendor": "CoolerMaster",
+            "version": "0x1300",
+            "zones": [
+                {
+                    "active_mode": -1,
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 24,
+                    "leds_max": 24,
+                    "leds_min": 24,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "modes": [
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Spectrum",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 336,
+                            "name": "Static",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Reload",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Recoil",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Breathing",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Refill",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Demo",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Fill Flow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Rainbow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 0,
+                            "brightness_max": 0,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 256,
+                            "name": "Off",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        }
+                    ],
+                    "name": "Port 1, Gen2 Subport 1",
+                    "type": 1
+                },
+                {
+                    "active_mode": -1,
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 24,
+                    "leds_max": 24,
+                    "leds_min": 24,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "modes": [
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Spectrum",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 336,
+                            "name": "Static",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Reload",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Recoil",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Breathing",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Refill",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Demo",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Fill Flow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Rainbow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 0,
+                            "brightness_max": 0,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 256,
+                            "name": "Off",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        }
+                    ],
+                    "name": "Port 2, Gen2 Subport 1",
+                    "type": 1
+                },
+                {
+                    "active_mode": -1,
+                    "display_name": "",
+                    "flags": 0,
+                    "leds_count": 24,
+                    "leds_max": 24,
+                    "leds_min": 24,
+                    "matrix_map": {
+                        "height": 0,
+                        "width": 0
+                    },
+                    "modes": [
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Spectrum",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 336,
+                            "name": "Static",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Reload",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Recoil",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Breathing",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 2,
+                            "colors": [
+                                16711935
+                            ],
+                            "colors_max": 1,
+                            "colors_min": 1,
+                            "direction": 0,
+                            "flags": 465,
+                            "name": "Refill",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Demo",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Fill Flow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 255,
+                            "brightness_max": 255,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 273,
+                            "name": "Rainbow",
+                            "speed": 2,
+                            "speed_max": 4,
+                            "speed_min": 0
+                        },
+                        {
+                            "brightness": 0,
+                            "brightness_max": 0,
+                            "brightness_min": 0,
+                            "color_mode": 0,
+                            "colors_max": 0,
+                            "colors_min": 0,
+                            "direction": 0,
+                            "flags": 256,
+                            "name": "Off",
+                            "speed": 0,
+                            "speed_max": 0,
+                            "speed_min": 0
+                        }
+                    ],
+                    "name": "Port 3, Gen2 Subport 1",
+                    "type": 1
+                }
+            ]
+        }
+    ],
+    "profile_name": "RGBRules2",
+    "profile_version": 6
+}

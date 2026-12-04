@@ -44,6 +44,22 @@ in
         };
       };
 
+      # Perfiles base en el repo. Sin ellos el servicio arranca con `-p
+      # RGBRules1` pero el archivo no existe (o existe vacio, como el
+      # 2026-12-04: 62 bytes, 0 controladores) y el RGB queda en el default de
+      # fabrica. Solo se copian si faltan: si el usuario los guarda desde la
+      # GUI, el archivo real manda y no se pisa en cada switch.
+      home.activation.openrgbProfiles = {
+        after = [ "writeBoundary" ];
+        before = [ ];
+        data = ''
+          d="$HOME/.config/OpenRGB/profiles"
+          mkdir -p "$d"
+          [ -f "$d/RGBRules1.json" ] || cp ${../../assets/openrgb/RGBRules1.json} "$d/RGBRules1.json"
+          [ -f "$d/RGBRules2.json" ] || cp ${../../assets/openrgb/RGBRules2.json} "$d/RGBRules2.json"
+        '';
+      };
+
       # Los hooks de lock/unlock (openrgb-lock-before/after) viven en
       # hyprland-home.nix, en scope de Home Manager: aqui `home.file` quedaba
       # anidado junto a opciones NixOS del usuario HM y HM lo descartaba en
