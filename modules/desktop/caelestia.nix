@@ -684,6 +684,12 @@ let
     };
   };
 
+  # Foto de perfil por defecto. Caelestia la lee de `~/.face` (ProfilePic.qml)
+  # y el selector de dashboard escribe ahí con CUtils.copyFile, así que NO puede
+  # ser un symlink al store: se siembra como archivo real en activation.
+  faceImage = ../../assets/face.jpeg;
+  faceHash = builtins.hashFile "sha256" faceImage;
+
   # JSON del seed y su hash, calculados UNA vez en eval (no en runtime): el hash
   # se materializa en el activation para detectar si el seed del repo cambió.
   shellJson = builtins.toJSON shellConfig;
@@ -809,6 +815,30 @@ in
           # Si existe y el seed NO cambió, se respeta lo editado en Nexus.
           if [ ! -f "$f" ] || [ "$old" != "$new" ]; then
             cp ${config.modules.desktop.caelestia.shellJsonPath} "$f"
+            chmod u+w "$f"
+          fi
+          printf '%s\n' "$new" > "$h"
+        '';
+      };
+
+      # --- Siembra de la foto de perfil ----------------------------------------
+      # Mismo patrón que shell.json: se siembra si `~/.face` falta o si cambió
+      # el seed del repo. Si existe y el seed no cambió, se respeta la foto que
+      # el usuario eligió desde el dashboard (CUtils.copyFile escribe el archivo
+      # real, no un symlink). Un clean install recupera esta foto sin buscarla.
+      home.activation.caelestiaFaceSeed = {
+        after = [ "writeBoundary" ];
+        before = [ ];
+        data = ''
+          f="$HOME/.face"
+          h="$HOME/.local/state/caelestia/.face-seed.sha256"
+          mkdir -p "$(dirname "$h")"
+          # Symlink a una generación vieja del store: fuera.
+          if [ -L "$f" ]; then rm -f "$f"; fi
+          new="${faceHash}"
+          old="$(cat "$h" 2>/dev/null || true)"
+          if [ ! -f "$f" ] || [ "$old" != "$new" ]; then
+            cp ${faceImage} "$f"
             chmod u+w "$f"
           fi
           printf '%s\n' "$new" > "$h"
