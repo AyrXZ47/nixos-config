@@ -4,6 +4,10 @@
   # syncthing por defecto en todos los hosts: arranca el daemon + Web UI en
   # 127.0.0.1:8384. Corre como yovick (el user por defecto "syncthing" no tiene
   # permisos sobre /home/yovick) con config en /home/yovick/.config/syncthing.
+  # dataDir es el estado/config (~/.config/syncthing), NO la carpeta sincronizada.
+  # La carpeta raiz del cluster (`default`) vive en ~/Sync y se administra por
+  # API REST/GUI: no es declarativa, esta guardada en config.xml. Todo lo que
+  # quede fuera de ~/Sync se propaga como borrado a los pares.
   services.syncthing = {
     enable = true;
     user = "yovick";
