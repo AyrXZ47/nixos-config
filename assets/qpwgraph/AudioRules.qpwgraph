@@ -1,0 +1,78 @@
+<!DOCTYPE patchbay>
+<patchbay name="AudioRules" version="1.0.5">
+ <items>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox" port="Firefox:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Brave-2" port="Brave:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-3" port="Firefox:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-2" port="Firefox:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="VLC media player (LibVLC 3.0.23)" port="VLC media player (LibVLC 3.0.23):output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Stumble Guys.exe" port="Stumble Guys.exe:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-3" port="Firefox:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node=".shotcut-wrapped" port=".shotcut-wrapped:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node=".shotcut-wrapped" port=".shotcut-wrapped:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-2" port="Firefox:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-1" port="Firefox:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="VLC media player (LibVLC 3.0.24)" port="VLC media player (LibVLC 3.0.24):output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="VLC media player (LibVLC 3.0.24)" port="VLC media player (LibVLC 3.0.24):output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Stumble Guys.exe" port="Stumble Guys.exe:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Brave-2" port="Brave:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox-1" port="Firefox:output_FL"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RL"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="Firefox" port="Firefox:output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+  <item node-type="pipewire" port-type="pipewire-audio">
+   <output node="VLC media player (LibVLC 3.0.23)" port="VLC media player (LibVLC 3.0.23):output_FR"/>
+   <input node="MixTrack Pro Analog Surround 4.0" port="MixTrack Pro:playback_RR"/>
+  </item>
+ </items>
+</patchbay>
+

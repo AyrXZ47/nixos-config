@@ -2,6 +2,11 @@
 
 let
   wallpapersDir = ../../assets/wallpapers;
+
+  # Patchbay de audio compartido: se siembra en ~/.local/share (archivo real,
+  # editable) y qpwgraph lo activa al arrancar como daemon.
+  audioRules = ../../assets/qpwgraph/AudioRules.qpwgraph;
+  audioRulesHash = builtins.hashFile "sha256" audioRules;
 in
 {
   wayland.windowManager.hyprland = {
@@ -47,12 +52,13 @@ in
         -- relogin de SDDM, Hyprland arranca antes que user@1000.service y
         -- Quickshell solo conecta a D-Bus/PipeWire al iniciar (ver el script).
         hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/caelestia-start.sh")
-        -- qpwgraph demonio: minimizado en el tray y aplicando el patchbay
-        -- guardado. Ambas cosas son ajustes nativos de qpwgraph: "Start minimized
-        -- to system tray" (Options) y guardar el patchbay activado una sola vez
-        -- (File > Save Patchbay As); al arrancar restaura el último archivo. Para
-        -- editar rutas se lanza qpwgraph de nuevo (instancia unica -> muestra la UI).
-        hl.exec_cmd("qpwgraph")
+        -- qpwgraph arranca como daemon: `-m` lo deja en el tray (sin ventana) y
+        -- `-a` activa AudioRules.qpwgraph, que se siembra desde el repo. El
+        -- icono del tray queda oculto en Caelestia (hiddenIcons), pero el
+        -- lanzador lo abre con `qpwgraph` a secas: la instancia nueva manda la
+        -- existente al frente (single-instance). Cerrar la GUI la vuelve a
+        -- esconder en el tray, sin matar el daemon.
+        hl.exec_cmd("qpwgraph -m -a ${config.xdg.dataHome}/qpwgraph/AudioRules.qpwgraph")
         hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-set.sh")
         -- Pausa/reanuda el wallpaper segun bateria y ventanas visibles (2s).
         hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/mpvpaper-autopause.sh")
@@ -1729,21 +1735,46 @@ except Exception:
     ];
   };
 
-  # qpwgraph: sin icono de bandeja. Con el tray habilitado, cerrar la ventana
-  # la esconde y el lanzador no puede recuperarla (proceso vivo 5h sin ventana
-  # ni icono, 2026-12-05). Con el tray apagado, cerrar termina el proceso y el
-  # lanzador abre una ventana nueva; el patchbay se aplica al arrancar.
-  home.activation.qpwgraphNoTray = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  # qpwgraph: daemon en segundo plano con AudioRules activas. El patchbay se
+  # siembra como archivo real (no symlink al store, porque la GUI puede
+  # guardarlo) y se respeta si el usuario lo edita; solo se re-copia cuando
+  # cambia el seed del repo. El config de qpwgraph queda con tray habilitado
+  # (oculto por Caelestia), cerrar = esconder, y arranque normal no-minimizado
+  # para que el lanzador abra la GUI cuando el daemon no esta corriendo.
+  home.activation.qpwgraphAudioRules = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    rules="$HOME/.local/share/qpwgraph/AudioRules.qpwgraph"
+    sidecar="$HOME/.local/state/qpwgraph/.audiorules.sha256"
+    mkdir -p "$(dirname "$rules")" "$(dirname "$sidecar")"
+    new="${audioRulesHash}"
+    old="$(cat "$sidecar" 2>/dev/null || true)"
+    if [ ! -f "$rules" ] || [ "$old" != "$new" ]; then
+      cp ${audioRules} "$rules"
+      chmod u+w "$rules"
+    fi
+    printf '%s\n' "$new" > "$sidecar"
+
     cfg="$HOME/.config/rncbc.org/qpwgraph.conf"
     mkdir -p "$(dirname "$cfg")"
-    if [ ! -f "$cfg" ]; then
-      printf '[SystemTray]\nEnabled=false\nQueryClose=false\n' > "$cfg"
-    else
-      ${pkgs.gnused}/bin/sed -i \
-        -e '/^\[SystemTray\]/,/^\[/ s/^Enabled=.*/Enabled=false/' \
-        -e '/^\[SystemTray\]/,/^\[/ s/^QueryClose=.*/QueryClose=false/' \
-        "$cfg"
-    fi
+    [ -f "$cfg" ] || printf '[Patchbay]\n[SystemTray]\n' > "$cfg"
+    ensure_section() {
+      grep -qxF "[$1]" "$cfg" || printf '\n[%s]\n' "$1" >> "$cfg"
+    }
+    set_key() {
+      sec="$1"; key="$2"; val="$3"
+      if sed -n "/^\[$sec\]/,/^\[/p" "$cfg" | grep -q "^$key="; then
+        sed -i "/^\[$sec\]/,/^\[/ s|^$key=.*|$key=$val|" "$cfg"
+      else
+        sed -i "/^\[$sec\]/a $key=$val" "$cfg"
+      fi
+    }
+    ensure_section Patchbay
+    ensure_section SystemTray
+    set_key Patchbay Activated true
+    set_key Patchbay Path "$rules"
+    set_key Patchbay Dir "$(dirname "$rules")"
+    set_key SystemTray Enabled true
+    set_key SystemTray QueryClose false
+    set_key SystemTray StartMinimized false
   '';
 
   home.activation.materializeMimeapps = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
