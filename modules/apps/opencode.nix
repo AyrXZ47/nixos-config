@@ -322,5 +322,32 @@ PY
 
     merge_json "$HOME/.config/opencode/opencode.json" ${opencodeSeed}
     merge_json "$HOME/.config/opencode/cli.json" ${cliSeed}
+
+    # service.json guarda el hostname al que bindea el servicio. Una IP
+    # concreta (p. ej. la 100.x de Tailscale que dejaba el opencode-pair
+    # viejo) deja de existir al cambiar de red y opencode no arranca con
+    # EADDRNOTAVAIL. Solo loopback/wildcard son seguros; el resto se pasa a
+    # 0.0.0.0, que siempre bindea (el firewall limita el 4096 a la LAN).
+    service="$HOME/.config/opencode/service.json"
+    if [ -f "$service" ]; then
+      ${pkgs.python3}/bin/python3 - "$service" <<'PY'
+import json, os, sys
+
+path = sys.argv[1]
+try:
+    cfg = json.load(open(path))
+except (OSError, ValueError):
+    sys.exit(0)
+
+if cfg.get("hostname") not in (None, "127.0.0.1", "localhost", "::1", "0.0.0.0"):
+    cfg["hostname"] = "0.0.0.0"
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+PY
+    fi
   '';
 }

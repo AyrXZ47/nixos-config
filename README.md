@@ -496,9 +496,11 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
 - `hyprdev [repo]` — workspace dev en 3 ventanas kitty independientes
   (OpenCode, nvim, shell libre); el directorio opcional entra al repo
   antes de abrir todo. Cierre en cadena: si cae una ventana, se cierran las demás.
-- `opencode-pair [puerto]` — bindea el servicio de OpenCode a la IP de Tailscale,
-  lo reinicia y muestra el QR para abrir la sesión desde el navegador del
-  celular. Sin Tailscale, usar `opencode pair --remote --yes`.
+- `opencode-pair [puerto]` — bindea el servicio de OpenCode a `0.0.0.0`, lo
+  reinicia y muestra el QR con la IP LAN del equipo (el firewall solo abre el
+  4096 a rangos privados) para abrir la sesión desde el celular. No usa
+  Tailscale: en la UAZ el FortiGate bloquea su control plane. Para salir de la
+  LAN sin Tailscale, `opencode pair --remote --yes`.
 - `netrunner` — btop + nvtop en 2 ventanas kitty (nvtop al lado; se cierran a mano).
 - `ytsong` / `ytlist` — download audio from clipboard (yt-dlp, cookies from Brave).
 - `estabilizar_clips` / `estabilizar_clips_gpu` — re-encode clips to CFR 30

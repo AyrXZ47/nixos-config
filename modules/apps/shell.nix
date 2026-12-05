@@ -106,21 +106,24 @@
       }
 
       # `opencode-pair [puerto]` — el `/pair` normal bindea el servicio a
-      # localhost, así que el QR no abre desde el celular. Este helper fija el
-      # hostname del servicio a la IP de Tailscale, lo reinicia y recién ahí
-      # muestra el QR. Requiere que el teléfono esté en la misma tailnet.
+      # localhost, así que el QR no abre desde el celular. El servicio se fija
+      # en 0.0.0.0 (siempre bindea: no depende de que una IP concreta siga
+      # existiendo) y el QR se arma con la IP LAN de la ruta por defecto.
+      # Tailscale no se usa: en la red de la UAZ el FortiGate bloquea
+      # controlplane.tailscale.com, así que no hay IP 100.x disponible. El
+      # firewall solo acepta el 4096 desde rangos privados (networking.nix).
       opencode-pair() {
         local ip port
-        ip="$(tailscale ip -4 2>/dev/null | head -1)"
+        ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1)"
         if [[ -z "$ip" ]]; then
-          echo "Error: Tailscale no está arriba."
+          echo "Error: no hay ruta por defecto, no se puede detectar la IP LAN."
           return 1
         fi
         port="''${1:-4096}"
-        opencode service set hostname "$ip"
+        opencode service set hostname 0.0.0.0
         opencode service set port "$port"
         opencode service restart
-        opencode pair
+        opencode pair --url "http://$ip:$port"
       }
 
       # `hyprdev [directorio-repo]` — geometría de trabajo en 3 ventanas kitty

@@ -84,6 +84,14 @@
     ip6tables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -d fc00::/7 -j RETURN
     ip6tables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -d fe80::/10 -j RETURN
     ip6tables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1452
+
+    # `opencode-pair` bindea el servicio a 0.0.0.0 para que el celular de la
+    # misma LAN abra el QR. Se abre SOLO el puerto de pairing y SOLO desde
+    # rangos privados: el resto de Internet no lo alcanza, y el link expira en
+    # 5 minutos. El servicio igual exige su password.
+    iptables -A nixos-fw -p tcp -m tcp --dport 4096 -s 10.0.0.0/8 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -m tcp --dport 4096 -s 172.16.0.0/12 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -m tcp --dport 4096 -s 192.168.0.0/16 -j nixos-fw-accept
   '';
   networking.firewall.extraStopCommands = ''
     # || true: el reload del firewall corre los -D aunque la regla no exista
