@@ -1729,6 +1729,23 @@ except Exception:
     ];
   };
 
+  # qpwgraph: sin icono de bandeja. Con el tray habilitado, cerrar la ventana
+  # la esconde y el lanzador no puede recuperarla (proceso vivo 5h sin ventana
+  # ni icono, 2026-12-05). Con el tray apagado, cerrar termina el proceso y el
+  # lanzador abre una ventana nueva; el patchbay se aplica al arrancar.
+  home.activation.qpwgraphNoTray = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    cfg="$HOME/.config/rncbc.org/qpwgraph.conf"
+    mkdir -p "$(dirname "$cfg")"
+    if [ ! -f "$cfg" ]; then
+      printf '[SystemTray]\nEnabled=false\nQueryClose=false\n' > "$cfg"
+    else
+      ${pkgs.gnused}/bin/sed -i \
+        -e '/^\[SystemTray\]/,/^\[/ s/^Enabled=.*/Enabled=false/' \
+        -e '/^\[SystemTray\]/,/^\[/ s/^QueryClose=.*/QueryClose=false/' \
+        "$cfg"
+    fi
+  '';
+
   home.activation.materializeMimeapps = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     f="$HOME/.config/mimeapps.list"
     write_seed() {
