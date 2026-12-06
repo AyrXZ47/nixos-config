@@ -20,7 +20,6 @@
       ./dolphin.nix
       ./gtkwave.nix
       ./miracast.nix
-      ./pantalla.nix
     ];
 
     home.packages = [
