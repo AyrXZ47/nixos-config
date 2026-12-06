@@ -141,19 +141,12 @@ Los originales sin procesar quedan fuera de git en `~/Videos/wallpapers-src`.
   Por eso `modules/desktop/hyprland.nix` habilita `programs.dconf` y siembra
   `color-scheme = prefer-dark` en dconf: sin eso la app sale en blanco aunque
   el resto del escritorio esté en oscuro.
-- **Laptop como monitor del `pc`** — sin monitor físico,
-  `headless-fallback.sh` crea una salida `HEADLESS` si Hyprland arranca con cero
-  salidas, y `services.sunshine` (en `hosts/pc/configuration.nix`) la captura
-  por wlr-screencopy y la codifica con VAAPI (RX 7600); Moonlight en la laptop
-  la decodifica. El pc necesita `autoLogin` + `defaultSession = "hyprland"`
-  (sin pantalla no hay forma de pasar el login de SDDM). Se empareja una vez con
-  usuario/PIN en `https://<pc>:47990` y la config queda en `~/.config/sunshine`:
-  no definir `services.sunshine.settings` o esa web queda de solo lectura.
-  Teclado y ratón de la laptop entran por uinput. Dos claves viven en ese
-  archivo y no en Nix porque la web las reescribe al crear la cuenta:
-  `capture = wlr` (en auto usa el portal y el diálogo "Select what to share"
-  bloquea sin nadie que haga clic) y `csrf_allowed_origins` con la URL exacta
-  con la que entrás (sin ella la web responde "CSRF Protection Error").
+- **Monitor principal** — MSI MAG 255XF (24.5" FHD, 300 Hz, FreeSync Premium)
+  por DP-1. El catch-all `hl.monitor({ output = "", mode = "highrr" })` toma
+  solo el modo de 300 Hz y `misc:vrr = 2` deja FreeSync activo únicamente con
+  una ventana en fullscreen (juegos); el escritorio queda a refresco fijo para
+  evitar el flicker de VRR. El brillo va por `ddcci` (DDC/CI): el servicio
+  reintenta instanciar el device hasta que el monitor responde en el boot.
 
 ### Shell & Terminal
 - **Zsh** + Oh My Zsh (`git`, `sudo`) + **powerlevel10k** (instant prompt) +

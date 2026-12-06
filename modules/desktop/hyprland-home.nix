@@ -31,17 +31,13 @@ in
       ------------------
       hl.monitor({ output = "Virtual-1", mode = "1920x1080@60", position = "0x0", scale = "1" })
       -- Catch-all: máxima frecuencia soportada (highrr). Reproductible en
-      -- cualquier host sin hardcodear nombres (pc 100 Hz, laptop, vm).
+      -- cualquier host sin hardcodear nombres (pc 300 Hz, laptop, vm).
       hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "1" })
 
       ------------------
       ---- AUTOSTART ----
       ------------------
       hl.on("hyprland.start", function()
-        -- Sin salidas (pc sin monitor fisico) no hay sesion usable: espera 3s
-        -- y crea una HEADLESS. Va antes que workspace-bind porque ese script
-        -- necesita un monitor; si creo la salida, vuelve a llamarlo.
-        hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/headless-fallback.sh")
         -- Escritorios numerados SOLO en el monitor principal; el secundario se
         -- queda con uno vacio esperando que le arrastren una ventana (estilo
         -- GNOME). Va antes que el shell para que los workspaces ya existan
@@ -160,7 +156,7 @@ in
 
         render = {
           -- fp16: la mitad de bandwidth de composicion; clave para sostener
-          -- 170Hz + blur. El 0 previo (fp32) no tenia comentario que lo justifique.
+          -- 300Hz + blur. El 0 previo (fp32) no tenia comentario que lo justifique.
           use_fp16 = 1,
         },
 
@@ -272,13 +268,6 @@ in
       hl.window_rule({ name = "mpv-solid", match = { class = "mpv" }, no_blur = true, opacity = "1 override" })
       hl.window_rule({ name = "celluloid-solid", match = { class = "io.github.celluloid_player.Celluloid" }, no_blur = true, opacity = "1 override" })
       hl.window_rule({ name = "vlc-solid", match = { class = "vlc" }, no_blur = true, opacity = "1 override" })
-      -- Moonlight (stream de Sunshine): solido y SIEMPRE fullscreen. Con
-      -- active_opacity 0.8 el video se mezclaba con el wallpaper y el escritorio
-      -- remoto se veia opaco. El fullscreen va por regla del compositor y no por
-      -- Moonlight: el cliente abre la ventana del stream aparte, y mientras
-      -- transmite se queda con el teclado (F11 termina en el pc, no en el
-      -- cliente). Con la regla no hace falta ninguna tecla.
-      hl.window_rule({ name = "moonlight-solid", match = { class = "com\\.moonlight_stream\\.Moonlight" }, no_blur = true, opacity = "1 override", fullscreen = true })
       -- kdeconnect presenter ("Presentation remote" del celular): overlay fullscreen
       -- transparente que dibuja el puntero. Tres trampas de Hyprland descubiertas:
       -- 1) clase real = org.kde.kdeconnect.daemon (applicationName de Qt; anclada ^$:
@@ -614,11 +603,6 @@ in
     Install = { WantedBy = [ "graphical-session.target" ]; };
   };
 
-  # Sunshine: descartado para la TV (Moonlight es una app aparte, con cuenta y
-  # PIN: no es transparente como Cast/Miracast). SI se usa en el pc para que la
-  # laptop haga de monitor, ver hosts/pc/configuration.nix.
-
-
   # cliphist: limite de historial en 20 items. Era 6, pero el humano perdía
   # contexto al elegir; 20 mantiene el historial corto sin crecer sin control
   # (captura TODO lo copiado, incl. contraseñas de KeepassXC).
@@ -805,56 +789,6 @@ in
         done
         "${config.xdg.configHome}/hypr/scripts/workspace-bind.sh" || true
         notify-send "Extended"
-      '';
-    };
-
-    # Sin monitor fisico (el panel del G2412 murio) Hyprland arranca con CERO
-    # salidas: no hay escritorio que ver ni que capturar y workspace-bind.sh no
-    # tiene a quien atar los escritorios. Se esperan 3s a que aparezca una
-    # salida real (un monitor tarda <1s en registrarse) y, si no aparecio
-    # ninguna, se crea una HEADLESS que Sunshine captura. Con monitor conectado
-    # no hace nada: pc y laptop se comportan igual que antes.
-    "hypr/scripts/headless-fallback.sh" = {
-      executable = true;
-      text = ''
-        #!/usr/bin/env bash
-        set -euo pipefail
-        for _ in $(seq 1 6); do
-          [ "$(hyprctl monitors -j | jq length)" -eq 0 ] || exit 0
-          sleep 0.5
-        done
-        hyprctl output create headless >/dev/null
-        # Sleep 1: Hyprland tiene que terminar de registrar la salida antes de
-        # que Sunshine la enumere.
-        sleep 1
-        # Xwayland: en arranque headless Hyprland deja los sockets X0/X0_ y el
-        # lock creados pero nunca lanza Xwayland (lo programa al iniciar y en
-        # ese momento no hay salida). Resultado: cualquier cliente X11 queda
-        # colgado en connect() para siempre (Mixxx en
-        # initializeKeyboard -> XkbOpenDisplay). Con salida ya creada se
-        # arranca a mano; con monitor real no se llega aca y lo hace Hyprland.
-        if ! pgrep -x Xwayland >/dev/null; then
-          rm -f /tmp/.X0-lock /tmp/.X11-unix/X0 /tmp/.X11-unix/X0_
-          setsid Xwayland :0 -rootless >/dev/null 2>&1 &
-        fi
-        # El unit toma el env del user manager, no el de la sesion: despues de
-        # un reinicio de sesion puede no tener WAYLAND_DISPLAY y Sunshine queda
-        # sin display ni encoder ("Fatal: Unable to find display or encoder",
-        # y en Moonlight: RTSP handshake Error 110). Aca SI tenemos el valor:
-        # corremos dentro de la sesion.
-        systemctl --user set-environment \
-          WAYLAND_DISPLAY="''${WAYLAND_DISPLAY:-wayland-1}" \
-          XDG_CURRENT_DESKTOP=Hyprland
-        # Sunshine arranca en graphical-session.target, ANTES de que exista esta
-        # salida: se queda sin display ni encoder ("Fatal: Unable to find display
-        # or encoder", web UI en 503) y no se recupera solo. El restart lo hace
-        # enumerar la HEADLESS recien creada. Con monitor real no se llega aca.
-        systemctl --user restart sunshine >/dev/null 2>&1 || true
-        # Los autostart corrieron con 0 salidas: workspace-bind.sh no ato nada y
-        # caelestia-wallpaper.sh (mpvpaper ALL) murio al no encontrar monitor.
-        # Se rehacen ahora que hay una salida.
-        "${config.xdg.configHome}/hypr/scripts/workspace-bind.sh" >/dev/null 2>&1 || true
-        "${config.xdg.configHome}/hypr/scripts/caelestia-wallpaper.sh" >/dev/null 2>&1 || true
       '';
     };
 

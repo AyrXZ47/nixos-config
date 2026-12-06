@@ -35,37 +35,9 @@
   # modules/apps/desktop.nix; esto habilita el daemon que el cliente necesita).
   modules.desktop.virtualisation.enable = true;
 
-  # ── Laptop como monitor (el panel del G2412 murio) ────────────────────────
-  # Sunshine captura la salida HEADLESS que crea hyprland-home.nix cuando no
-  # hay ningun monitor conectado (wlr-screencopy, sin CAP_SYS_ADMIN) y la
-  # codifica por VAAPI en la RX 7600; Moonlight en la laptop la decodifica.
-  # El modulo abre 47984-48010, habilita uinput (teclado/mouse de la laptop) y
-  # avahi (la laptop descubre el host solo). El usuario y el PIN de la app
-  # viven en ~/.config/sunshine: NO definir `settings` o el web UI queda de
-  # solo lectura y no se puede crear la cuenta.
-  services.sunshine = {
-    enable = true;
-    openFirewall = true;
-  };
-
-  # Sunshine hereda DISPLAY=:0 de la sesion (Hyprland exporta el display de
-  # XWayland) y su backend X11 llama XOpenDisplay(":0"): se queda bloqueado en
-  # unix_wait_for_peer ANTES de abrir 47984-47990, o sea servicio "active" sin
-  # puertos, imposible de parear. Vacio = no intenta X11 y usa Wayland.
-  # Verificado: con DISPLAY=:0 no abre puertos; con DISPLAY= abre 3.
-  # (El tema Qt, QT_QPA_PLATFORMTHEME=gtk3, NO es el problema: se probo solo.)
-  systemd.user.services.sunshine.environment.DISPLAY = "";
-
-  # Sin monitor, SDDM se queda en el login a ciegas y sin sesion no hay
-  # Sunshine ni salida headless. Autologin SOLO en el pc: el root va por LUKS
-  # (el disco sigue pidiendo passphrase al arrancar) y la laptop sigue
-  # pidiendo password. Cuando vuelva a haber monitor fisico, borrar el bloque.
-  services.displayManager.autoLogin = {
-    enable = true;
-    user = "yovick";
-  };
   # SDDM elige la ultima sesion usada; al no haber ninguna, sin esto puede
-  # caer en otra .desktop y el autologin no arrancaria Hyprland.
+  # caer en otra .desktop. Ahora hay monitor fisico y login normal: no hay
+  # autologin (el root sigue pidiendo passphrase por LUKS).
   services.displayManager.defaultSession = "hyprland";
 
   modules.hardware.openrgb.enable = true;
@@ -164,10 +136,10 @@
   # conector que no responde a 0x37 -> probe -19, backlight vacio). Se prueba el
   # aux primero y se cae al symlink ddc solo para conectores sin aux (HDMI/DVI).
   # El probe del core falla -19 si corre antes de que el display manager ponga
-  # el monitor en marcha (en el boot el MSI G2412 todavia no responde a DDC/CI,
-  # aunque luego si, verificado con ddcutil). Por eso el servicio se dispara con
-  # graphical.target (despues de display-manager) y reintenta borrando el device
-  # stale hasta que ddcci lo enlaza (driver presente).
+  # el monitor en marcha (en el boot el MSI MAG 255XF todavia no responde a
+  # DDC/CI, aunque luego si, verificado con ddcutil). Por eso el servicio se
+  # dispara con graphical.target (despues de display-manager) y reintenta
+  # borrando el device stale hasta que ddcci lo enlaza (driver presente).
   systemd.services.ddcci-instantiate = {
     description = "Instancia el dispositivo ddcci del monitor DDC/CI";
     wantedBy = [ "graphical.target" ];
@@ -200,20 +172,24 @@
         # dir del device: "<n>-0037" (bus i2c-n), no "$bus/0-0037".
         n="''${bus#i2c-}"
         dev="/sys/bus/i2c/devices/$n-0037"
-        # Poll cada 0.5s (antes 2s): el monitor tarda ~6s en contestar DDC/CI
-        # despues de display-manager, y con granularidad de 2s el servicio se
-        # quedaba hasta 7.9s en la cadena de boot. Con 0.5s termina apenas el
-        # monitor responde. 40 intentos = 20s de techo, igual que antes.
+        # El monitor tarda ~6s en contestar DDC/CI despues de display-manager.
+        # Si el probe corre antes, el core de ddcci falla -19 y DEJA el device
+        # creado sin driver: esperar no alcanza, hay que borrarlo y reintentar.
+        # Techo 20s para no colgar el boot si el monitor esta apagado.
         # delete y DESPUES esperar a que el kernel lo saque: si se re-crea
         # antes, el probe choca con el device viejo y queda en -17 (EEXIST)
-        # para siempre -> el monitor nunca obtiene backlight y todo write de
-        # brillo va a un nodo muerto (visto 2026-10-28 en DP-1, el principal).
-        if [ -e "$dev" ]; then
-          echo 0x37 > "/sys/bus/i2c/devices/$bus/delete_device" 2>/dev/null || true
-          for i in $(seq 1 25); do [ -e "$dev" ] || break; sleep 0.2; done
-        fi
-        echo ddcci 0x37 > "/sys/bus/i2c/devices/$bus/new_device" 2>/dev/null || true
-        for i in $(seq 1 25); do [ -L "$dev/driver" ] && break; sleep 0.2; done
+        # para siempre -> nodo muerto y el brillo no cambia (visto 2026-10-28).
+        deadline=$((SECONDS + 20))
+        while [ "$SECONDS" -lt "$deadline" ] && [ ! -L "$dev/driver" ]; do
+          if [ -e "$dev" ]; then
+            echo 0x37 > "/sys/bus/i2c/devices/$bus/delete_device" 2>/dev/null || true
+            for i in $(seq 1 25); do [ -e "$dev" ] || break; sleep 0.2; done
+          fi
+          echo ddcci 0x37 > "/sys/bus/i2c/devices/$bus/new_device" 2>/dev/null || true
+          for i in $(seq 1 25); do [ -L "$dev/driver" ] && break; sleep 0.1; done
+          [ -L "$dev/driver" ] && break
+          sleep 0.5
+        done
       done
     '';
   };

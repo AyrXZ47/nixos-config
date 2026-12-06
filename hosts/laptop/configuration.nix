@@ -48,9 +48,6 @@
   environment.systemPackages = [
     # openrgb: por si esta laptop llega a tener luces que controlar (perfiles a mano).
     pkgs.openrgb
-    # Cliente de la pc sin monitor: Sunshine corre alla (hosts/pc) y esta
-    # laptop decodifica por VAAPI. Solo el cliente; el host no va en la laptop.
-    pkgs.moonlight-qt
   ];
 
   # fwupd: servicio para actualizar firmware. El `wantedBy = mkForce []` (no
