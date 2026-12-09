@@ -131,6 +131,13 @@
     kio-fuse
     kded
     plasma-workspace
+    # Ark NO es solo el GUI de archivos comprimidos: sus plugins
+    # compressfileitemaction.so y extractfileitemaction.so son los que le dan a
+    # Dolphin las acciones "Comprimir" y "Extraer" del menú contextual. Sin Ark
+    # el menú desaparece, aunque el resto de KIO siga instalado. (Verificado
+    # 2026-12-09 con `find /nix/store/...-ark-*/ -name '*fileitemaction*'`.)
+    # Si algún día se quiere sacar, hay que reemplazar esos plugins primero.
+    ark
     okular
     partitionmanager
     filelight
