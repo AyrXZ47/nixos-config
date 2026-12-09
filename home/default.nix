@@ -1,8 +1,5 @@
 { config, pkgs, lib, ... }:
 
-let
-  vivadoNvimSeed = import ../modules/apps/vivado-nvim-seed.nix { inherit pkgs; };
-in
 {
   # Solo lo común a los 4 hosts. Lo de escritorio vive en modules/apps/desktop.nix
   # (pc/laptop/vm) y lo de Mixxx en modules/apps/media.nix (pc/laptop).
@@ -37,27 +34,6 @@ in
   # (matplotlib carga este rc automáticamente en cada import). El contenido es
   # el stylesheet cyberpunk.mplstyle; .source = se versiona como asset.
   xdg.configFile."matplotlib/matplotlibrc".source = ../assets/matplotlib/matplotlibrc;
-
-  # Tema cyberpunk para el IDE de Vivado 2026.1: recoloreado desde el "Dark
-  # Theme" nativo con la paleta de NeoCyberVim (vendoreado, no se redistribuye
-  # el tema de AMD). Vivado lo lista por el nombre del archivo; se elige en
-  # Tools > Settings > Themes > Cyberpunk (una sola vez).
-  home.file.".Xilinx/Vivado/2026.1/newThemes/Cyberpunk.xmltheme".source =
-    ../assets/vivado/Cyberpunk.xmltheme;
-
-  # Editor externo de Vivado -> kitty + nvim (wrapper `vivado-nvim`, módulo
-  # modules/apps/vivado.nix). El ajuste nativo vive en las preferencias de
-  # Vivado y se siembra aquí para no clickear Tools > Settings en cada host:
-  # corre en todos los hosts, y solo actúa donde exista ~/.Xilinx/Vivado o una
-  # instalación en ~/opt/Xilinx (no-op en el resto). Idempotente: respeta el
-  # editor si el humano lo cambia a mano.
-  home.activation.vivadoNvimEditor = {
-    after = [ "writeBoundary" ];
-    before = [ ];
-    data = ''
-      ${vivadoNvimSeed}/bin/vivado-nvim-seed
-    '';
-  };
 
   # Rust: rustup en NixOS usa un linker lld "self-contained" cuyo shim
   # (~/.rustup/.../bin/gcc-ld/ld.lld) hardcodea el store path de la derivación

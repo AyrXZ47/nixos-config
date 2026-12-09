@@ -278,7 +278,7 @@ in
       --    pierden su fullscreen. Solucion: flotante a tamaño de monitor
       --    (size/move con expresiones monitor_w/h), sin foco, sin animacion.
       hl.window_rule({ name = "kdeconnect-presenter", match = { class = "^org\\.kde\\.kdeconnect\\.daemon$" }, float = true, size = { "(monitor_w)", "(monitor_h)" }, move = { 0, 0 }, no_initial_focus = true, no_blur = true, no_anim = true })
-      -- GUIs de simulacion/HDL lanzadas desde la terminal (gtkwave, matplotlib):
+      -- GUIs de simulacion (matplotlib) lanzadas desde la terminal:
       -- nacen FLOTANTES y MAXIMIZADAS (fullscreen modo 1, el estilo
       -- Maximizada: cubre todo el mosaico respetando los gaps y la zona
       -- reservada de la barra de Caelestia (izquierda), verificado en vivo:
@@ -291,7 +291,7 @@ in
       -- toma el foco (el fullscreen/maximize ademas no funciona con esa
       -- regla, bug documentado en kdeconnect-presenter).
       -- ponytail: el match es de cadena COMPLETA; app nueva = anadir su class.
-      hl.window_rule({ name = "sims-guis", match = { class = "^(gtkwave|python3|python|Tk|matplotlib)$" }, float = true, maximize = true })
+      hl.window_rule({ name = "sims-guis", match = { class = "^(python3|python|Tk|matplotlib)$" }, float = true, maximize = true })
 
       -----------------------
       ---- LAYER RULES ------
@@ -1637,17 +1637,6 @@ except Exception:
   # nvim no trae .desktop (nixpkgs no lo empaqueta): sin él, los defaults de
   # texto del seed (text/plain=nvim.desktop, etc.) apuntan a nada y Dolphin
   # vuelve a preguntar. Entrada visible en el perfil (mismo truco).
-  # gnuradio (nixpkgs) no empaqueta su .desktop: sin el, GRC no sale en el
-  # menu de aplicaciones. Mismo truco que nvim: entrada visible en el perfil.
-  xdg.desktopEntries.gnuradio-companion = {
-    name = "GNU Radio Companion";
-    exec = "gnuradio-companion %F";
-    type = "Application";
-    icon = "${pkgs.gnuradio}/${pkgs.python3.sitePackages}/gnuradio/grc/gui/icon.png";
-    categories = [ "Development" "Electronics" ];
-    mimeType = [ "application/x-gnuradio-grc" ];
-  };
-
   xdg.desktopEntries.nvim = {
     name = "Neovim";
     exec = "nvim %F";
@@ -1755,13 +1744,6 @@ video/x-matroska=vlc.desktop
 video/3gpp=vlc.desktop
 video/x-msvideo=vlc.desktop
 video/avi=vlc.desktop
-application/zip=org.kde.ark.desktop
-application/x-7z-compressed=org.kde.ark.desktop
-application/x-rar=org.kde.ark.desktop
-application/gzip=org.kde.ark.desktop
-application/x-tar=org.kde.ark.desktop
-application/x-xz=org.kde.ark.desktop
-application/x-bzip2=org.kde.ark.desktop
 # Office -> OnlyOffice
 application/msword=onlyoffice-desktopeditors.desktop
 application/vnd.ms-word=onlyoffice-desktopeditors.desktop
@@ -1826,20 +1808,6 @@ video/3gpp2=vlc.desktop
 video/ogg=vlc.desktop
 video/x-ogm+ogg=vlc.desktop
 video/mpeg=vlc.desktop
-# Discos/imagenes -> ark (iso real: .iso->application/vnd.efi.iso)
-application/x-cd-image=org.kde.ark.desktop
-application/vnd.efi.iso=org.kde.ark.desktop
-application/vnd.rar=org.kde.ark.desktop
-application/x-compress=org.kde.ark.desktop
-application/x-lzma=org.kde.ark.desktop
-application/x-lz4=org.kde.ark.desktop
-application/x-lzip=org.kde.ark.desktop
-application/zstd=org.kde.ark.desktop
-application/x-zstd-compressed-tar=org.kde.ark.desktop
-application/x-compressed-tar=org.kde.ark.desktop
-application/x-bzip-compressed-tar=org.kde.ark.desktop
-application/x-bzip2-compressed-tar=org.kde.ark.desktop
-application/x-xz-compressed-tar=org.kde.ark.desktop
 # Flash de imagenes -> popsicle
 application/vnd.efi.img=com.system76.Popsicle.desktop
 application/x-raw-disk-image=com.system76.Popsicle.desktop

@@ -18,7 +18,6 @@
   home-manager.users.yovick = {
     imports = [
       ./dolphin.nix
-      ./gtkwave.nix
       ./miracast.nix
     ];
 
@@ -132,7 +131,6 @@
     kio-fuse
     kded
     plasma-workspace
-    ark
     okular
     partitionmanager
     filelight

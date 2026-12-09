@@ -303,50 +303,6 @@ instala en pc/laptop desde `modules/apps/engineering.nix` (input
   Windows). `ponytail:` techo conocido — si upstream lo arregla, quitar el
   parche en el overlay `spiceLibraryOverlay`.
 
-### Cisco Packet Tracer (redes — universidad)
-
-Simulador de redes de Cisco (Cisco Networking Academy). Definición
-**vendorizada** en `modules/apps/packettracer.nix` (copia de la de nixpkgs
-**9.0.0**, AppImage estándar que `appimageTools` empaqueta sin hacks),
-**activo en los hosts gráficos** (pc/laptop/vm) con el
-flag `modules.apps.packetTracer.enable`. El `.deb` del 9.0.0 se sirve
-**públicamente** en Archive.org (sin login de NetAcad) y el módulo lo descarga
-**solo** en cada rebuild (`fetchurl`): una instalación limpia (clone →
-`bootstrap.sh`) construye todo — incl. Packet Tracer — sin tocar nada a mano,
-y N máquinas con el mismo repo reconstruyen idénticas. Es unfree
-(`allowUnfree` ya está en `modules/core/user.nix`).
-
-Por qué vendorizada y con `fetchurl` y no el paquete de nixpkgs: nixpkgs avanza
-al ritmo de Cisco (el bump de 2026-09-16 lo pasó a 9.0.1, que viene roto) y lo
-pinea con `requireFile` (bajarlo a mano, política de no-redistribución de
-Cisco). El módulo fija el 9.0.0 y cambia la fuente al `fetchurl` de Archive.org
-(hash conocido). Si Archive.org moviera el item, el rebuild falla con un fetch:
-actualizar la URL/hash en `modules/apps/packettracer.nix` (1 línea).
-
-NO usar el 9.0.1 de NetAcad: su "AppImage" viene en un formato roto (ELF stub +
-squashfs sin footer AI + ABI viejas `libjpeg.so.8`/`libtiff.so.5` que nixpkgs
-ya no provee) — quedó documentado en el historial del repo si algún día hay que
-atacarlo de nuevo.
-
-Verificación (opcional): el `.deb` en Archive.org
-(`https://archive.org/download/packettracer900/CiscoPacketTracer_900_Ubuntu_64bit.deb`)
-tiene sha256 `dd9ac0d4c7fc37dcb68f627fd7c7e6fa6d4200c14492526e5618b9bd172ed920`
-(equivalente flat al hash del módulo).
-
-Gotchas (vistos en la práctica):
-
-- El 9.0.0 de Archive.org y su hash flat coinciden con lo que nixpkgs pineó,
-  así que el `fetchurl` del módulo es estable; si Cisco/Cisco-archive mueve o
-  re-empaqueta el archivo, el rebuild falla con "hash mismatch" y se actualiza
-  el hash en `modules/apps/packettracer.nix` (1 línea, igual que
-  `unstableFixesOverlay` en `flake.nix`).
-- Las descargas grandes de NetAcad se estancan a mitad (quedan archivos
-  `*.deb.part` gigantes en `~/Downloads`): retomar el `.part` o traer el `.deb`
-  desde otra máquina por LAN (misma red) es más rápido que reintentar desde cero.
-- Obsidian va píneado a `electron_42` en `home/default.nix`: con el electron que
-  resuelve nixpkgs (43.x) el renderer tira `webFrame ... undefined` y la ventana
-  queda gris. Si un bump de nixpkgs lo arregla, se saca el override.
-
 ## Performance & Tuning
 
 ### Nix daemon (`modules/core/nix-optimization.nix`)

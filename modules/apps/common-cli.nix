@@ -44,8 +44,8 @@ in
 
     # Diagnóstico de hardware: slots de RAM y firmware del NVMe sin depender de
     # `nvme` a mano. `sudo mantenimiento smart-log` usa smartctl; esto suma
-    # `dmidecode -t 17` y `nvme smart-log`. nvtop/amdgpu_top cubren la GPU.
-    amdgpu_top
+    # `dmidecode -t 17` y `nvme smart-log`. nvtop cubre la GPU (AMD incluida);
+    # amdgpu_top se purgó el 2026-12-09 por duplicado.
     dmidecode
     nvme-cli
     nvtopPackages.amd
