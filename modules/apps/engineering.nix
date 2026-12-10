@@ -1,5 +1,6 @@
-# Ingeniería para pc/laptop: KiCad + SPICE, CAD/simulación, HDL Verilog,
-# herramientas embedded y LaTeX medio.
+# Ingeniería para pc/laptop: KiCad + SPICE, CAD/simulación, herramientas
+# embedded y LaTeX medio. HDL, SDR, Packet Tracer y Vivado se purgaron al
+# terminar el semestre (2026-12-09); los proyectos quedan en UAZ-IEI.
 { config, pkgs, lib, ... }:
 
 let
@@ -38,14 +39,6 @@ in
     freecad
     openrocket
     openmotor
-
-    # HDL (Verilog): quedan los simuladores libres que no dependen de la
-    # cátedra de VHDL. ghdl, gtkwave, GNU Radio, Packet Tracer y Vivado se
-    # purgaron al terminar el semestre (2026-12-09).
-    #   iverilog -> simulador Verilog
-    #   verilator-> compilador Verilog/SV rapidisimo (industria real)
-    iverilog
-    verilator
 
     # LaTeX: scheme-medium alcanza para tesis/reportes; scheme-full arrastraba
     # todas las colecciones y fuentes sin uso.
