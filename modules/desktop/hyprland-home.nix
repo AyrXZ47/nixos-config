@@ -1232,9 +1232,11 @@ in
         # Sin esto el fondo animado costaba ~274% de CPU en la laptop. -p pausa el
         # video cuando lo tapa una ventana (ahorra CPU/batería).
         # deband: los walls son HEVC 8-bit; el gradiente de cielo/humo hacia bandas
-        # sin esto. scale/dscale/cscale=bilinear: es el default barato de mpv y
-        # sobra para un fondo que casi siempre está tapado o pausado; lanczos
-        # gastaba GPU en cada frame escalado sin diferencia visible.
+        # sin esto. scale/dscale/cscale=lanczos: los walls nuevos se estandarizan a
+        # 1080p nativo (el panel es 1080p@300Hz), asi que el scaler casi no corre;
+        # para las fuentes 4K que queden, lanczos conserva el trazo en vez del
+        # bilinear que las ablanda. El costo es por frame de video (30/60/s), no
+        # por refresco.
         # pause=yes + input-ipc-server: el wallpaper nace congelado (primer
         # frame) y queda a la escucha del IPC. mpvpaper-autopause.sh lo reanuda
         # solo si hay AC y el escritorio esta vacio; en bateria NUNCA descodifica
@@ -1246,9 +1248,11 @@ loop-file=inf
 hwdec=vaapi
 pause=yes
 deband=yes
-scale=bilinear
-dscale=bilinear
-cscale=bilinear
+scale=lanczos
+dscale=lanczos
+cscale=lanczos
+correct-downscaling=yes
+linear-downscaling=no
 input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
         # Bateria = un supply de SISTEMA (scope=System, excluye ratones/teclados
         # inalambricos) descargandose. Un desktop sin bateria (o tras UPS) no la
