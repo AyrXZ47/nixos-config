@@ -91,6 +91,18 @@ let
         nix-env -p /nix/var/nix/profiles/system --delete-generations +3
         nix-collect-garbage
         ;;
+      # Purga agresiva: deja SOLO la generación actual (sin rollback). Para el
+      # "como recién instalado" que se pide de vez en cuando. `-d` borra las
+      # generaciones viejas de TODOS los perfiles (system y home-manager).
+      purge)
+        echo "== purga: deja solo la generación actual =="
+        nix-env -p /nix/var/nix/profiles/system --delete-generations old
+        nix-collect-garbage -d
+        find /nix/var/nix/gcroots /nix/var/nix/profiles -xtype l -delete 2>/dev/null || true
+        nix-store --optimise || true
+        echo "== generaciones restantes =="
+        nix-env -p /nix/var/nix/profiles/system --list-generations
+        ;;
       optimise) nix-store --optimise ;;
       smart) smartctl -t short "$nvme" ;;
       smart-log) smartctl -a "$nvme"; smartctl -l selftest "$nvme" ;;
@@ -144,7 +156,7 @@ let
         "$0" clean
         ;;
       *)
-        echo "uso: mantenimiento {audit|scrub-status|clean|all|full|upgrade|trim|scrub|gc|optimise|smart|smart-log|fwupd|limpieza}" >&2
+        echo "uso: mantenimiento {audit|scrub-status|clean|all|full|upgrade|trim|scrub|gc|purge|optimise|smart|smart-log|fwupd|limpieza}" >&2
         exit 2
         ;;
     esac
