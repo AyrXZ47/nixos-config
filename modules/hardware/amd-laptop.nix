@@ -74,8 +74,8 @@ in
   # DC_DEBUG_MASK para desactivar PSR. Coste: un poco mas de bateria.
   boot.kernelParams = [ "amdgpu.dcdebugmask=0x10" ];
 
-  # Ollama en GPU: Vulkan funciona con cualquier Radeon/APU (RADV) sin rocm pesado.
-  services.ollama.package = pkgs.ollama-vulkan;
+  # Ollama retirado (2026-12-10, ver modules/apps/dev.nix). Si vuelve la IA
+  # local: llama-cpp-vulkan y GGUF directo, sin servicio permanente.
 
   # Laptop = eficiencia: governor powersave, sin max_cstate=1 (la CPU entra en
   # C-states profundos al reposo) y GPU dpm en auto (no hereda el amdgpu-perf de

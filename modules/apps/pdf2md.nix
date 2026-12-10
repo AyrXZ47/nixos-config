@@ -8,7 +8,7 @@
 # ponytail: techo conocido — no hace OCR. Un escaneo no se convierte: el script
 # avisa y no escribe nada, en vez de devolver un markdown incompleto que después
 # se usaría como contexto sin que nadie note lo que falta. Si algún día hace
-# falta, el camino es deepseek-ocr sobre el ollama que ya corre en la pc, como
+# falta, el camino es deepseek-ocr sobre un modelo local (llama.cpp) como
 # fallback explícito y no reemplazando esta extracción.
 { pkgs }:
 pkgs.writeShellApplication {

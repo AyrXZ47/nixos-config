@@ -22,7 +22,7 @@
   #   (USB nuevo, GPU, loop). Es para appliances, no para un escritorio.
   # - kernel.sysrq=0: mata la recuperación con Alt+SysRq ante un cuelgue.
   # - net.core.bpf_jit_harden=2: mitiga JIT spraying pero encarece cada
-  #   programa eBPF; con docker/ollama cargados se paga en cada arranque.
+  #   programa eBPF; con docker y los servicios de la sesion se paga en cada arranque.
   # - compiladores solo-root, scanner de malware, FIM clásico: el store de Nix
   #   ya está verificado por hash (`nix store verify --all`), y gcc/clang son
   #   parte del flujo de trabajo.

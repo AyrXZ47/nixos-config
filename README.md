@@ -166,13 +166,9 @@ Los originales sin procesar quedan fuera de git en `~/Videos/wallpapers-src`.
   stylua, typescript-language-server, pyright, gcc.
 - **OpenCode v2 + DeepSeek V4.1 Flash** — agente por defecto (ver "AI stack" abajo).
 - **Pi pelado** — harness de respaldo, sin gentle-ai ni paquetes.
-- **Ollama** (local AI stack, `OLLAMA_API_BASE` set).
-- **Ollama version pin** (`modules/apps/ollama-bin.nix`, solo pc): instala el
-  binario oficial v0.32.12 desde los tarballs de la release (base + addon ROCm)
-  porque nixpkgs-unstable va con días de retraso y modelos nuevos (ej. qwen3.8)
-  exigen releases recientes. Laptop sigue con `ollama-vulkan` de nixpkgs. Para
-  subir de versión: cambiar `version` y los dos `sha256` en el módulo (hashes del
-  API de GitHub).
+- **Ollama retirado** (2026-12-10): no había modelos descargados ni consumidor
+  real. Si vuelve la IA local, el camino es `llama-cpp-vulkan` con GGUF directo
+  de Hugging Face (`llama-server -hf <repo>:<quant>`), sin daemon permanente.
 
 ### AI stack (OpenCode + Pi pelado)
 
