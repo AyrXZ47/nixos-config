@@ -48,7 +48,7 @@ in
     # amdgpu_top se purgó el 2026-12-09 por duplicado.
     dmidecode
     nvme-cli
-    nvtopPackages.amd
+    nvtop
     smartmontools
 
     # pnpm es un binario standalone: sin node en el PATH, los shims de

@@ -203,12 +203,9 @@
     options = [ "nofail" ];
   };
 
-  # ComfyUI local (Wan 2.2 5B) sobre ROCm: generar clips de video sin APIs
-  # pagas. Solo en pc (RX 7600); la laptop va con iGPU y queda fuera.
-  home-manager.users.yovick = {
-    imports = [ ../../modules/apps/comfyui.nix ];
-    modules.apps.comfyui.enable = true;
-  };
+  # ComfyUI NO va en Nix: `torch` con rocmSupport compila aotriton + PyTorch
+  # enteros (no hay binario en cache) y el rebuild es inviable. Vive en un venv
+  # pineado con wheels ROCm fuera del cierre de Nix.
 
   # kdeconnect: los puertos 1714-1764 viven en modules/core/networking.nix
   # (compartido por los 4 hosts).
