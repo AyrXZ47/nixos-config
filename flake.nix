@@ -415,6 +415,35 @@ PYEOF
             'return Colours.palette.m3surface;' \
             'return Colours.tPalette.m3surfaceContainer;'
 
+            # Sonido de notificaciones: Caelestia no reproduce nada al recibir
+            # una notificacion externa (WhatsApp, correo...). Se lanza pw-play
+            # con el tema freedesktop. DND y urgencia baja no suenan: el
+            # sonido no debe convertirse en ruido ni romper el silencio.
+            substituteInPlace services/Notifs.qml \
+              --replace-fail \
+            '        onNotification: notif => {
+            notif.tracked = true;' \
+            '        onNotification: notif => {
+            notif.tracked = true;
+            if (!props.dnd && notif.urgency !== NotificationUrgency.Low)
+                Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "${prev.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga"]);'
+
+            # Dashboard por atajo: si se abre con el puntero sobre la banda
+            # superior, `onDashboardChanged` no activaba el modo atajo y el
+            # primer movimiento del mouse lo cerraba (habia que pulsar dos
+            # veces). Con showOnHover=false el panel abierto por atajo debe
+            # quedarse hasta que lo cierren, este donde este el puntero.
+            substituteInPlace modules/drawers/Interactions.qml \
+              --replace-fail \
+            '                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
+                if (!inDashboardArea) {
+                    root.dashboardShortcutActive = true;
+                }' \
+            '                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
+                if (!Config.dashboard.showOnHover || !inDashboardArea) {
+                    root.dashboardShortcutActive = true;
+                }'
+
             # Utilidades (SUPER+CTRL+U): el panel de la esquina inferior
             # derecha NO tiene flag `showOnHover` (caelestia-config solo expone
             # enabled/maxToasts/cards/toasts), asi que salia solo con pasar el

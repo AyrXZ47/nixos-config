@@ -511,7 +511,10 @@ let
       enableHowdy = false;
       maxHowdyTries = 3;
       triggerHowdyOnWake = false;
-      hideNotifs = false;
+      # Privacidad: el lock NO muestra el contenido de las notificaciones
+      # (WhatsApp, correo, etc). En su lugar pinta "Unlock for notifications";
+      # el listado completo vuelve al desbloquear.
+      hideNotifs = true;
     };
 
     nexus = {

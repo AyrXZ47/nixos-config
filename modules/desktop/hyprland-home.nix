@@ -1,7 +1,17 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, hostName, ... }:
 
 let
   wallpapersDir = ../../assets/wallpapers;
+
+  # pc: el DP-1 (MSI MAG 255XF) soporta 10-bit a 300 Hz y lo verificamos en
+  # vivo (XRGB2101010). Sin bitdepth, Hyprland activa wide color gamut al
+  # entrar un video fullscreen y avisa "display is not in 10-bit mode"; el
+  # cambio de modo ademas apaga el monitor unos segundos y el color se ve mal.
+  # laptop/vm se quedan en el catch-all de 8-bit: sus paneles no lo soportan.
+  catchAllMonitor =
+    if hostName == "nixos-pc"
+    then ''hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "1", bitdepth = 10 })''
+    else ''hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "1" })'';
 
   # Patchbay de audio compartido: se siembra en ~/.local/share (archivo real,
   # editable) y qpwgraph lo activa al arrancar como daemon.
@@ -32,7 +42,7 @@ in
       hl.monitor({ output = "Virtual-1", mode = "1920x1080@60", position = "0x0", scale = "1" })
       -- Catch-all: máxima frecuencia soportada (highrr). Reproductible en
       -- cualquier host sin hardcodear nombres (pc 300 Hz, laptop, vm).
-      hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "1" })
+      ${catchAllMonitor}
 
       ------------------
       ---- AUTOSTART ----
@@ -158,6 +168,13 @@ in
           -- fp16: la mitad de bandwidth de composicion; clave para sostener
           -- 300Hz + blur. El 0 previo (fp32) no tenia comentario que lo justifique.
           use_fp16 = 1,
+          -- Auto-HDR OFF: al abrir un video HDR fullscreen Hyprland cambiaba
+          -- el monitor a modo HDR (pantalla negra unos segundos + badge HDR) y
+          -- en un panel HDR400 sin local dimming se ve PEOR que el tonemap a
+          -- SDR. El contenido HDR se tonemapea a SDR; el 10-bit de arriba se
+          -- queda para wide color gamut. Si algun dia hay un panel HDR bueno,
+          -- volver a 1.
+          cm_auto_hdr = 0,
         },
 
         dwindle = {
@@ -332,15 +349,20 @@ in
       -- Caelestia: launcher, dashboard, menu de sesion y utilities. Reemplazan
       -- al dropdown dashboard de Wayle. SUPER+N (netrunner) sigue siendo
       -- terminal, por eso el sidebar usa SUPER+CTRL+N.
-      hl.bind("SUPER + CTRL + N", hl.dsp.global("caelestia:sidebar"))
-      hl.bind("SUPER + CTRL + Space", hl.dsp.global("caelestia:launcher"))
-      hl.bind("SUPER + CTRL + D", hl.dsp.global("caelestia:dashboard"))
+      -- Estos paneles van por IPC (`caelestia-shell ipc call drawers toggle`)
+      -- y NO por `hl.dsp.global("caelestia:...")`: el global shortcut de
+      -- Quickshell dejaba pasar la primera pulsacion (habia que pulsar dos
+      -- veces). El IPC es sincrono, no depende del registro del protocolo y
+      -- usa el binario nativo (no el CLI de Python).
+      hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd("${pkgs.caelestia-shell}/bin/caelestia-shell ipc call drawers toggle sidebar"))
+      hl.bind("SUPER + CTRL + Space", hl.dsp.exec_cmd("${pkgs.caelestia-shell}/bin/caelestia-shell ipc call drawers toggle launcher"))
+      hl.bind("SUPER + CTRL + D", hl.dsp.exec_cmd("${pkgs.caelestia-shell}/bin/caelestia-shell ipc call drawers toggle dashboard"))
       -- SUPER+CTRL+Q abre el menu de sesion. Restaurado 2026-08-12: se habia
       -- retirado junto con SUPER+M, pero el menu NO ejecuta nada por si solo
       -- (exige un click sobre la accion); lo que mataba el trabajo era SUPER+M
       -- (hl.dsp.exit), y ese sigue eliminado mas abajo.
-      hl.bind("SUPER + CTRL + Q", hl.dsp.global("caelestia:session"))
-      hl.bind("SUPER + CTRL + U", hl.dsp.global("caelestia:utilities"))
+      hl.bind("SUPER + CTRL + Q", hl.dsp.exec_cmd("${pkgs.caelestia-shell}/bin/caelestia-shell ipc call drawers toggle session"))
+      hl.bind("SUPER + CTRL + U", hl.dsp.exec_cmd("${pkgs.caelestia-shell}/bin/caelestia-shell ipc call drawers toggle utilities"))
       hl.bind("SUPER + CTRL + K", hl.dsp.global("caelestia:showall"))
       -- Clipboard/emoji pickers nativos de Caelestia (fuzzel). Sustituyen al
       -- rofi+cliphist del modulo custom de Wayle; el historial sigue en
