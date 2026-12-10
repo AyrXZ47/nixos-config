@@ -342,8 +342,14 @@ in
       -- otro monitor y cada uno sigue mostrando lo suyo (lo que ya hacias a
       -- mano con el mouse). Verificado 2026-10-28: hl.dsp.focus({ monitor = "r" })
       -- funciona; "right" no (responde "monitor not found").
-      hl.bind("SUPER + CTRL + Right", hl.dsp.focus({ monitor = "r" }))
-      hl.bind("SUPER + CTRL + Left", hl.dsp.focus({ monitor = "l" }))
+      -- Movido a SUPER+ALT porque SUPER+CTRL+left/right ahora cicla wallpapers
+      -- (pedido 2026-12-10). Solo importa con 2+ monitores; en el pc hay uno.
+      hl.bind("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }))
+      hl.bind("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }))
+      -- Wallpapers: siguiente/anterior de la lista y reinicio del shell.
+      hl.bind("SUPER + CTRL + Right", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh next"))
+      hl.bind("SUPER + CTRL + Left", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh prev"))
+      hl.bind("SUPER + CTRL + R", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/caelestia-restart.sh"))
       -- rofi retirado: TODO pasa por el launcher de Caelestia (SUPER+CTRL+Space
       -- para apps, y `>ack` dentro del launcher para las acciones).
       -- Caelestia: launcher, dashboard, menu de sesion y utilities. Reemplazan
@@ -1082,7 +1088,37 @@ in
       executable = true;
       text = ''
         #!/usr/bin/env bash
-        exec ~/.config/hypr/scripts/wallpaper-set.sh
+        # Ciclo de wallpapers (SUPER+CTRL+left/right): lee el fondo actual del
+        # estado que escribe wallpaper-set.sh y avanza/retrocede en la misma
+        # lista ordenada que muestra el menu. Si el fondo actual no esta en la
+        # lista (por ejemplo un test desde /tmp), next arranca en el primero y
+        # prev en el ultimo.
+        dir="${wallpapersDir}"
+        state="''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
+        cur=$(cat "$state/wallpaper-source.txt" 2>/dev/null || true)
+        mapfile -t files < <(find "$dir" -maxdepth 1 -type f \
+          \( -name '*.mp4' -o -name '*.webm' -o -name '*.mkv' \
+             -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.png' \) | sort)
+        n=''${#files[@]}
+        [ "$n" -gt 0 ] || exit 0
+        idx=-1
+        for i in "''${!files[@]}"; do
+          [ "''${files[$i]}" = "$cur" ] && idx=$i
+        done
+        if [ "$idx" -lt 0 ]; then
+          case "$1" in
+            next) idx=0 ;;
+            prev) idx=$((n - 1)) ;;
+            *) exit 2 ;;
+          esac
+        else
+          case "$1" in
+            next) idx=$(( (idx + 1) % n )) ;;
+            prev) idx=$(( (idx - 1 + n) % n )) ;;
+            *) exit 2 ;;
+          esac
+        fi
+        exec "$HOME/.config/hypr/scripts/wallpaper-set.sh" "''${files[$idx]}"
       '';
     };
     # Arranque de Caelestia. Espera al bus de sesión y al socket de PipeWire:
