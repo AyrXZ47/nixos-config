@@ -151,12 +151,13 @@ let
   '';
 in
 {
-  # ── Paralelismo sano ─────────────────────────────────────────────────────
-  # `max-jobs = auto` + `cores = 0` lanzaba 12 builds y cada uno podía usar
-  # todos los núcleos: sobre-suscripción y OOM en la laptop de 6C/12T. 4x4
-  # mantiene builds grandes rápidos sin ahogar el desktop.
-  nix.settings.cores = 4;
-  nix.settings.max-jobs = 4;
+  # ── Paralelismo: sin cadenas ─────────────────────────────────────────────
+  # Habia 4x4 para no ahogar la laptop en updates grandes, pero prioriza la
+  # velocidad: cada build usa todos los nucleos y el daemon lanza un job por
+  # nucleo. Si algun update enorme se pone pesado en la laptop, se limita en
+  # el momento con `--cores N`, no desde la config global.
+  nix.settings.cores = 0;
+  nix.settings.max-jobs = "auto";
 
   # `batch` deja que el daemon compita sin quedar totalmente starving como
   # `idle`; `best-effort` evita que un build degenere el I/O del escritorio.
