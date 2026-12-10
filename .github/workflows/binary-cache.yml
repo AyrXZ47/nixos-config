@@ -68,3 +68,13 @@ jobs:
         run: |
           cachix watch-exec ayrxz47-nixos-config -- nix build --no-link -L --impure \
             --expr 'let f = builtins.getFlake (toString ./.); in (builtins.head f.nixosConfigurations.pc.config.boot.extraModulePackages)'
+
+      # aotriton (flash attention de ROCm) es la unica pieza del stack que
+      # Hydra no cachea: cada host que arma torch con rocmSupport la compila
+      # (15-20 min en el pc con 16 nucleos). Aca se construye una vez, sin GPU
+      # (solo compila kernels para gfx1102 y compania), y queda en la cache.
+      # Se usa el pkgs del pc para que la derivacion sea identica a la del host.
+      - name: Construir y subir aotriton de ROCm
+        run: |
+          cachix watch-exec ayrxz47-nixos-config -- nix build --no-link -L --impure \
+            --expr 'let f = builtins.getFlake (toString ./.); in f.nixosConfigurations.pc.pkgs.rocmPackages.aotriton'
