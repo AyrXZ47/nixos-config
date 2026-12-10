@@ -25,6 +25,18 @@ let
     done
     [ "$i" -lt 120 ] || exit 0
 
+    # Versionado de la carpeta raiz `default` (~/Sync): staggered, 30 dias.
+    # Sin esto un borrado o una edicion se propaga a todos los peers sin vuelta
+    # atras. Las versiones NO viven en ~/Sync/.stversions: en la laptop eso
+    # crecio a 23 GB y la politica de mantenimiento lo borra. Van a
+    # ~/.local/state/syncthing-versions/default (fuera del sync, en el NVMe,
+    # con retencion y cleanup horario). Idempotente: se re-aplica en cada boot
+    # y sobrevive a un config.xml viejo.
+    ${pkgs.curl}/bin/curl -fsS -X PATCH -H "X-API-Key: $api" \
+      -H 'Content-Type: application/json' \
+      -d '{"versioning":{"type":"staggered","params":{"maxAgeS":"2592000"},"cleanupIntervalS":3600,"fsPath":"/home/yovick/.local/state/syncthing-versions/default","fsType":"basic"}}' \
+      http://127.0.0.1:8384/rest/config/folders/default >/dev/null || true
+
     status="$(${pkgs.tailscale}/bin/tailscale status --json 2>/dev/null || true)"
     [ -n "$status" ] || exit 0
     myid="$(${pkgs.curl}/bin/curl -fsS -H "X-API-Key: $api" \
