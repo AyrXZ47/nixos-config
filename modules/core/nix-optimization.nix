@@ -57,6 +57,18 @@ let
       ' || true
     }
 
+    limpiar_flatpak() {
+      # Flatpak no se usa en ningun host. Si no hay binario, se borran tambien
+      # los restos del sistema y de cada usuario (apps, config, cache, exports).
+      if ! command -v flatpak >/dev/null 2>&1; then
+        rm -rf /var/lib/flatpak /var/cache/flatpak
+        for h in /home/*; do
+          [ -d "$h" ] || continue
+          rm -rf "$h/.local/share/flatpak" "$h/.config/flatpak" "$h/.cache/flatpak" "$h/.var/app"
+        done
+      fi
+    }
+
     limpieza_atomica() {
       local user="''${SUDO_USER:-yovick}"
       local home antes despues
@@ -65,10 +77,12 @@ let
       journalctl --vacuum-time=30d 2>/dev/null | tail -1 || true
       limpiar_tmp /tmp 2
       limpiar_tmp /var/tmp 7
+      limpiar_flatpak
       if [ -n "$home" ] && [ -d "$home" ]; then limpiar_usuario "$user" "$home"; fi
       despues=$(df --output=used -k / | tail -1)
       echo "disco liberado: $(( (antes - despues) / 1024 )) MiB (aprox)"
       echo "caches: uv/npm/pnpm prune, papelera vacia, thumbnails >30d, journal >30d"
+      echo "flatpak: sin rastros (no instalado)"
     }
 
     case "''${1:-}" in
