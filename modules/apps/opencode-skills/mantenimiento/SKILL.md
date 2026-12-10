@@ -56,7 +56,7 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
 
    Corre en paralelo y sin TTY: `git pull --ff-only` + `nix flake check` +
    `sudo mantenimiento upgrade` + `sudo mantenimiento all` + `fwupd` (lista).
-   `all` incluye: TRIM, scrub btrfs, poda a 6 generaciones, GC, optimise,
+   `all` incluye: TRIM, scrub btrfs, poda a 3 generaciones, GC, optimise,
    SMART corto y **limpieza atómica** (journal >30d; `/tmp` >2d y `/var/tmp`
    >7d, sin tocar archivos abiertos ni `/tmp/opencode`; papelera; thumbnails
    >30d; `uv`/`npm`/`pnpm` prune; `~/.cache/uv` huérfano si `uv` no está).
@@ -87,6 +87,9 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
 
 - `sudo mantenimiento audit` — estado sin tocar nada (incluye tamaño de tmp y
   cachés).
+- `sudo mantenimiento gc` — poda a las 3 generaciones más nuevas + GC (política
+  normal de los hosts).
+- `sudo mantenimiento purge` — deja solo la generación actual; sin rollback.
 - `sudo mantenimiento limpieza` — solo la limpieza atómica.
 - `deploy <host>` — solo rebuild de un host (no limpia, no actualiza inputs).
 - `mantenimiento-fleet status|audit|upgrade|all|fwupd` — por etapa.
