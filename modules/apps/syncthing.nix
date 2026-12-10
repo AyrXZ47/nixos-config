@@ -32,6 +32,7 @@ let
     # ~/.local/state/syncthing-versions/default (fuera del sync, en el NVMe,
     # con retencion y cleanup horario). Idempotente: se re-aplica en cada boot
     # y sobrevive a un config.xml viejo.
+    ${pkgs.coreutils}/bin/mkdir -p /home/yovick/.local/state/syncthing-versions/default
     ${pkgs.curl}/bin/curl -fsS -X PATCH -H "X-API-Key: $api" \
       -H 'Content-Type: application/json' \
       -d '{"versioning":{"type":"staggered","params":{"maxAgeS":"2592000"},"cleanupIntervalS":3600,"fsPath":"/home/yovick/.local/state/syncthing-versions/default","fsType":"basic"}}' \
