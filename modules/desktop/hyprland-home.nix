@@ -342,13 +342,12 @@ in
       -- otro monitor y cada uno sigue mostrando lo suyo (lo que ya hacias a
       -- mano con el mouse). Verificado 2026-10-28: hl.dsp.focus({ monitor = "r" })
       -- funciona; "right" no (responde "monitor not found").
-      -- Movido a SUPER+ALT porque SUPER+CTRL+left/right ahora cicla wallpapers
-      -- (pedido 2026-12-10). Solo importa con 2+ monitores; en el pc hay uno.
-      hl.bind("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }))
-      hl.bind("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }))
-      -- Wallpapers: siguiente/anterior de la lista y reinicio del shell.
-      hl.bind("SUPER + CTRL + Right", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh next"))
-      hl.bind("SUPER + CTRL + Left", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh prev"))
+      hl.bind("SUPER + CTRL + Right", hl.dsp.focus({ monitor = "r" }))
+      hl.bind("SUPER + CTRL + Left", hl.dsp.focus({ monitor = "l" }))
+      -- Wallpapers: PageUp/PageDown recorren la lista (no chocan con el foco
+      -- entre monitores) y SUPER+CTRL+R reinicia el shell.
+      hl.bind("SUPER + CTRL + Page_Down", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh next"))
+      hl.bind("SUPER + CTRL + Page_Up", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-cycle.sh prev"))
       hl.bind("SUPER + CTRL + R", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/caelestia-restart.sh"))
       -- rofi retirado: TODO pasa por el launcher de Caelestia (SUPER+CTRL+Space
       -- para apps, y `>ack` dentro del launcher para las acciones).
