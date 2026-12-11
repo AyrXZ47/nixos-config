@@ -27,15 +27,15 @@ let
 
     # Versionado de la carpeta raiz `default` (~/Sync): staggered, 30 dias.
     # Sin esto un borrado o una edicion se propaga a todos los peers sin vuelta
-    # atras. Las versiones NO viven en ~/Sync/.stversions: en la laptop eso
-    # crecio a 23 GB y la politica de mantenimiento lo borra. Van a
-    # ~/.local/state/syncthing-versions/default (fuera del sync, en el NVMe,
-    # con retencion y cleanup horario). Idempotente: se re-aplica en cada boot
-    # y sobrevive a un config.xml viejo.
-    ${pkgs.coreutils}/bin/mkdir -p /home/yovick/.local/state/syncthing-versions/default
+    # atras. Las versiones viven en ~/Sync/.stversions (Syncthing las ignora
+    # al sincronizar). El limite es la retencion, no la ubicacion: 30 dias +
+    # cleanup horario evitan los 23 GB que crecio el default de un ano.
+    # OJO: este script corre como root; fsPath debe quedar vacio para que
+    # Syncthing cree .stversions como yovick. Un fsPath externo lo crea root
+    # y el versioner falla con permission denied (visto en la laptop 2026-12-10).
     ${pkgs.curl}/bin/curl -fsS -X PATCH -H "X-API-Key: $api" \
       -H 'Content-Type: application/json' \
-      -d '{"versioning":{"type":"staggered","params":{"maxAgeS":"2592000"},"cleanupIntervalS":3600,"fsPath":"/home/yovick/.local/state/syncthing-versions/default","fsType":"basic"}}' \
+      -d '{"versioning":{"type":"staggered","params":{"maxAgeS":"2592000"},"cleanupIntervalS":3600,"fsPath":"","fsType":"basic"}}' \
       http://127.0.0.1:8384/rest/config/folders/default >/dev/null || true
 
     status="$(${pkgs.tailscale}/bin/tailscale status --json 2>/dev/null || true)"

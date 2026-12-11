@@ -27,9 +27,9 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
   `~/.local/share/flatpak`, `~/.config/flatpak`, `~/.cache/flatpak` y
   `~/.var/app` de cada usuario si el binario no existe.
 - **Cero `.bak`, `.old`, `.orig`, `*~`, papelera y backups de software no
-  usado.** Los documentos personales no se tocan. El versionado de Syncthing
-  vive en `~/.local/state/syncthing-versions` (30 días) y NO se borra: está
-  fuera de `~/Sync` a propósito (en 2026-12 `.stversions` llegó a 23 GB).
+  usado.** Los documentos personales no se tocan. `~/Sync/.stversions` SÍ se
+  conserva: es el versionado de Syncthing (staggered 30 días, cleanup horario).
+  No se borra a mano; si crece, se baja la retención en `syncthing.nix`.
 - **Cero carpetas/cachés de software no instalado.** Antes de borrar, se
   verifica que la app no esté instalada; la data de apps vivas no se borra.
 - **No tocar archivos personales** (`Documents`, `Downloads`, `Pictures`,
