@@ -58,13 +58,14 @@
       fi
     '';
 
-    # KDE Connect: sembrar el plugin "Send notifications" en cada dispositivo
-    # pareado. La config es por device-id y la escribe kdeconnectd, asi que un
-    # xdg.configFile fijo no sirve: se recorre ~/.config/kdeconnect/<id>/ en
-    # cada activacion y se dejan los defaults correctos. `rm` del config del
-    # plugin borra la lista `[applications]` (que puede traer apps silenciadas o
-    # un blacklist por dispositivo): al quedar vacia, el plugin agrega cada app
-    # nueva como activa y manda todo.
+    # KDE Connect: sembrar notificaciones SOLO entre NixOS y Android. Entre
+    # pc y laptop no viajan en ninguna direccion (son contextos independientes).
+    # La config es por device-id y la escribe kdeconnectd; se recorre
+    # ~/.config/kdeconnect/<id>/ en cada activacion y se mira el `type` del
+    # peer en trusted_devices: phone/tablet habilitan send+receive; desktop
+    # deshabilita ambos. `rm` del config del plugin borra la lista
+    # `[applications]` (apps silenciadas/blacklist): al quedar vacia, cada app
+    # nueva se agrega activa y se manda todo.
     # Falta el lado Android (no se puede seedear desde NixOS): permiso de
     # acceso a notificaciones + plugin "Notifications" activo + excluir la app
     # de la optimizacion de bateria.
@@ -72,12 +73,25 @@
       if [ -d "$HOME/.config/kdeconnect" ]; then
         for d in "$HOME"/.config/kdeconnect/*/; do
           [ -f "$d/config" ] || continue
-          mkdir -p "$d/kdeconnect_sendnotifications"
-          rm -f "$d/kdeconnect_sendnotifications/config"
+          devid="$(basename "$d")"
+          devtype="$(${pkgs.gawk}/bin/awk -v id="$devid" '
+            $0 == "[" id "]" { found = 1; next }
+            /^\[/ { found = 0 }
+            found && /^type=/ { sub(/^type=/, ""); print; exit }
+          ' "$HOME/.config/kdeconnect/trusted_devices" 2>/dev/null || true)"
+          case "$devtype" in
+            phone|tablet) send=true; recv=true ;;
+            *) send=false; recv=false ;;
+          esac
           cfg="$d/kdeconnect_sendnotifications/config"
+          mkdir -p "$d/kdeconnect_sendnotifications"
+          rm -f "$cfg"
           ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
             --file "$d/config" --group Plugins \
-            --key kdeconnect_sendnotificationsEnabled --type bool true
+            --key kdeconnect_sendnotificationsEnabled --type bool "$send"
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$d/config" --group Plugins \
+            --key kdeconnect_notificationsEnabled --type bool "$recv"
           ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
             --file "$cfg" --group General --key generalPersistent --type bool false
           ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
