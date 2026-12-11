@@ -450,9 +450,10 @@ PYEOF
             }'
 
             # Notificaciones con el mismo lenguaje visual que los toasts de
-            # Caelestia (borde + Elevation) y con margen extra para que la
-            # tarjeta quede DENTRO del marco del shell, no pegada al borde de
-            # la pantalla tapando el borde.
+            # Caelestia (borde + Elevation). NO se tocan los margins del
+            # ClippingWrapperRectangle: el calculo de implicitHeight de
+            # Content.qml no los contempla y la tarjeta quedaba cortada por
+            # abajo (visto 2026-12-10).
             substituteInPlace modules/notifications/Notification.qml \
               --replace-fail \
             '    color: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
@@ -469,16 +470,6 @@ PYEOF
         z: -1
         level: 3
     }'
-            substituteInPlace modules/notifications/Content.qml \
-              --replace-fail \
-            '        anchors.fill: parent
-        anchors.margins: root.padding
-        anchors.topMargin: root.clampedPadding
-        anchors.rightMargin: root.clampedPadding' \
-            '        anchors.fill: parent
-        anchors.margins: root.padding + Tokens.padding.medium
-        anchors.topMargin: root.clampedPadding + Tokens.padding.medium
-        anchors.rightMargin: root.clampedPadding + Tokens.padding.medium'
 
             # Dashboard por atajo: si se abre con el puntero sobre la banda
             # superior, `onDashboardChanged` no activaba el modo atajo y el
