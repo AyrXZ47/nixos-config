@@ -51,6 +51,39 @@
           mv "$ferdium_tmp" "$ferdium_settings"
       fi
     '';
+
+    # KDE Connect: sembrar el plugin "Send notifications" en cada dispositivo
+    # pareado. La config es por device-id y la escribe kdeconnectd, asi que un
+    # xdg.configFile fijo no sirve: se recorre ~/.config/kdeconnect/<id>/ en
+    # cada activacion y se dejan los defaults correctos. `rm` del config del
+    # plugin borra la lista `[applications]` (que puede traer apps silenciadas o
+    # un blacklist por dispositivo): al quedar vacia, el plugin agrega cada app
+    # nueva como activa y manda todo.
+    # Falta el lado Android (no se puede seedear desde NixOS): permiso de
+    # acceso a notificaciones + plugin "Notifications" activo + excluir la app
+    # de la optimizacion de bateria.
+    home.activation.kdeconnectSeed = ''
+      if [ -d "$HOME/.config/kdeconnect" ]; then
+        for d in "$HOME"/.config/kdeconnect/*/; do
+          [ -f "$d/config" ] || continue
+          mkdir -p "$d/kdeconnect_sendnotifications"
+          rm -f "$d/kdeconnect_sendnotifications/config"
+          cfg="$d/kdeconnect_sendnotifications/config"
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$d/config" --group Plugins \
+            --key kdeconnect_sendnotificationsEnabled --type bool true
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$cfg" --group General --key generalPersistent --type bool false
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$cfg" --group General --key generalIncludeBody --type bool true
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$cfg" --group General --key generalSynchronizeIcons --type bool true
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$cfg" --group General --key generalUrgency --type int 0
+        done
+        systemctl --user try-restart app-org.kde.kdeconnect.daemon-autostart.service >/dev/null 2>&1 || true
+      fi
+    '';
   };
 
   # OnlyOffice reemplaza a LibreOffice. El módulo (no solo el paquete) pasa
