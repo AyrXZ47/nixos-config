@@ -350,7 +350,24 @@ PYEOF
       # nativo o cambia el QML, el substitute falla ruidosamente en el build ->
       # actualizar los parches. Cambio de comportamiento 100% visual; no toca
       # servicios ni datos.
-      caelestiaDedupeOverlay = final: prev: {
+      caelestiaDedupeOverlay = final: prev: let
+        # Sonidos de notificacion normalizados y expandidos a 4.0 (FL/FR/RL/RR)
+        # para que suenen en los cuatro canales del MixTrack (pc). En un sink
+        # stereo (laptop) PipeWire los downmixea solo. `loudnorm` iguala el
+        # volumen percibido de los dos mp3; el volumen del stream queda en 1.0
+        # y el master del sistema sigue mandando (no se ignora).
+        notificationSounds = prev.runCommand "caelestia-notification-sounds" {
+          nativeBuildInputs = [ prev.ffmpeg ];
+        } ''
+          mkdir -p $out
+          ffmpeg -y -v error -i ${./assets/sounds/low.mp3} \
+            -af "loudnorm=I=-16:TP=-1.5:LRA=11,pan=quad|FL=c0|FR=c1|BL=c0|BR=c1" \
+            -ar 48000 -c:a pcm_s16le $out/low.wav
+          ffmpeg -y -v error -i ${./assets/sounds/high.mp3} \
+            -af "loudnorm=I=-16:TP=-1.5:LRA=11,pan=quad|FL=c0|FR=c1|BL=c0|BR=c1" \
+            -ar 48000 -c:a pcm_s16le $out/high.wav
+        '';
+      in {
         caelestia-shell = prev.caelestia-shell.overrideAttrs (old: {
           postPatch = (old.postPatch or "") + ''
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
@@ -416,17 +433,52 @@ PYEOF
             'return Colours.tPalette.m3surfaceContainer;'
 
             # Sonido de notificaciones: Caelestia no reproduce nada al recibir
-            # una notificacion externa (WhatsApp, correo...). Se lanza pw-play
-            # con el tema freedesktop. DND y urgencia baja no suenan: el
-            # sonido no debe convertirse en ruido ni romper el silencio.
+            # una notificacion externa (WhatsApp, correo, kitty...). Urgencia
+            # baja -> cyberpunk_2077; normal/critica -> cp77_dial_tone. Los WAV
+            # ya vienen normalizados y en 4.0 (FL/FR/RL/RR). Volumen del
+            # stream 1.0: el master del sink sigue aplicandose (no se ignora).
+            # DND sigue silenciando todo.
             substituteInPlace services/Notifs.qml \
               --replace-fail \
             '        onNotification: notif => {
             notif.tracked = true;' \
             '        onNotification: notif => {
             notif.tracked = true;
-            if (!props.dnd && notif.urgency !== NotificationUrgency.Low)
-                Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "${prev.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga"]);'
+            if (!props.dnd) {
+                const sound = notif.urgency === NotificationUrgency.Low ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
+                Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", sound]);
+            }'
+
+            # Notificaciones con el mismo lenguaje visual que los toasts de
+            # Caelestia (borde + Elevation) y con margen extra para que la
+            # tarjeta quede DENTRO del marco del shell, no pegada al borde de
+            # la pantalla tapando el borde.
+            substituteInPlace modules/notifications/Notification.qml \
+              --replace-fail \
+            '    color: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
+    radius: Tokens.rounding.large' \
+            '    color: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
+    radius: Tokens.rounding.large
+    border.width: 1
+    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.3)
+
+    Elevation {
+        anchors.fill: parent
+        radius: parent.radius
+        opacity: parent.opacity
+        z: -1
+        level: 3
+    }'
+            substituteInPlace modules/notifications/Content.qml \
+              --replace-fail \
+            '        anchors.fill: parent
+        anchors.margins: root.padding
+        anchors.topMargin: root.clampedPadding
+        anchors.rightMargin: root.clampedPadding' \
+            '        anchors.fill: parent
+        anchors.margins: root.padding + Tokens.padding.medium
+        anchors.topMargin: root.clampedPadding + Tokens.padding.medium
+        anchors.rightMargin: root.clampedPadding + Tokens.padding.medium'
 
             # Dashboard por atajo: si se abre con el puntero sobre la banda
             # superior, `onDashboardChanged` no activaba el modo atajo y el
