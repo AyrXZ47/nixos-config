@@ -11,7 +11,11 @@
 
   # Miracast / Wi-Fi Display: puertos del DHCP-P2P, NTP y RTSP de WFD. La app
   # y dnsmasq viven en home vía ./miracast.nix.
-  networking.firewall.allowedTCPPorts = [ 7236 ];
+  # 8138/tcp: el vivo HLS de `present cast` (present.nix). El receptor Cast
+  # tiene que poder pedir la playlist y los segmentos a la laptop; con un
+  # puerto efímero el firewall los bloquea (eso es lo que rompía a GND, que
+  # además usa un puerto random por diseño).
+  networking.firewall.allowedTCPPorts = [ 7236 8138 ];
   networking.firewall.allowedUDPPorts = [ 67 123 7236 ];
 
   # Apps de escritorio que se configuran desde Home Manager.
@@ -19,6 +23,7 @@
     imports = [
       ./dolphin.nix
       ./miracast.nix
+      ./present.nix
     ];
 
     home.packages = [

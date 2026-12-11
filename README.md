@@ -91,19 +91,83 @@ Vega 7 de la laptop son ~20 s/frame. `realesrgan-x4plus` queda descartado: con
 
 Los originales sin procesar quedan fuera de git en `~/Videos/wallpapers-src`.
 
-### Pantalla inalámbrica (Miracast) y disposición de monitores
+### Presentar en clase (cast, Miracast, HDMI) y disposición de monitores
+
+Un solo entrypoint: **`present`** (`modules/apps/present.nix`, atajo
+`SUPER ALT P`, menú con `fuzzel`). No hay que saber qué protocolo va por
+debajo; el árbol de decisión es:
+
+| Comando | Qué hace | Latencia típica | Cuándo |
+| ------- | -------- | --------------- | ------ |
+| `present` | menú fuzzel | — | cualquier cosa |
+| `present auto` | HDMI si hay salida externa; si no cast; si no Miracast | — | atajo mental |
+| `present hdmi` / `present extend` | `monitor-mirror.sh` | ~0 | hay cable |
+| `present cast [tv]` | escritorio completo a un Chromecast (HLS 1080p30 + audio) | ~2 s | TV ONN, Chromecast del aula |
+| `present miracast` | GNOME Network Displays con log y preflight | ~0,2–0,3 s | la TV soporta Smart View/Miracast |
+| `present stop` | corta SOLO lo que arrancó `present` | — | al terminar |
+| `present status` | qué corre, qué segmento se escribe, qué reproduce la TV | — | ¿funciona? |
+| `present diag` | junta evidencia en `~/.local/state/present/diag/*.tar.gz` | — | algo falla |
+
+**Por qué `present cast` y no el backend Chromecast de GND.** Probado en el
+ONN de casa con `G_MESSAGES_DEBUG=all GST_DEBUG=3`: GND conecta el canal de
+control, manda `LOAD` con `contentType: video/x-matroska` y
+`streamType: LIVE` a un puerto **efímero** (`41005`, `44867`…), y el receptor
+contesta `LOAD_CANCELLED`; nunca pide un solo byte. Son dos bugs sumados:
+Matroska no es un contenedor que el Default Media Receiver acepte, y el
+firewall no abre puertos efímeros (solo estaban 7236 y 67/123). Por eso GND
+lista el Chromecast, "conecta" y muere en silencio: `Sharing initialized` →
+`Stream destroyed`. Los elementos GStreamer **no** faltaban
+(`present diag` los inspecciona: `multisocketsink`, `vah264enc`, `x264enc`,
+`matroskamux`, `pipewiresrc` todos `ok`), así que agregar plugins no arregla
+nada. `present cast` evita las dos cosas: **HLS** (`application/vnd.apple.mpegurl`,
+lo que el receptor sí reproduce) en el **puerto fijo 8138** (abierto en
+`modules/apps/desktop.nix`), y `LOAD` con `streamType: LIVE`.
+
+**La cadena de `present cast`** (todo en un núcleo al ~8%, no en `ffmpeg` de
+CPU):
+
+```
+wf-recorder -c h264_vaapi -p g=30 -r 30 -D -a <monitor>   # captura + encode GPU
+   → FIFO MPEG-TS → ffmpeg -c copy → HLS 1s (playlist + segmentos)
+   → HTTP :8138 (Range, HTTP/1.1, no-store en la playlist) → Chromecast
+```
+
+Tres detalles que eran la causa de los "minutos de latencia" del HLS viejo:
+`-D` (`--no-damage`) fuerza frames aunque la diapositiva esté quieta — sin
+eso el vivo se atasca en una pantalla estática y el receptor se atrasa
+pidiendo segmentos ya borrados (bucle 404); GOP de 1 s (`-p g=30`) para que
+cada segmento tenga exactamente un keyframe; y `wf-recorder` usa
+**wlr-screencopy**, no el portal, así que `present cast` **no abre el diálogo
+"Select what to share"**. El audio va del monitor del sink por defecto
+(`wpctl inspect @DEFAULT_AUDIO_SINK@` → `<sink>.monitor`).
+
+**Honestidad sobre el ONN de casa**: con el receptor despierto, el manifiesto
+se pide pero no los segmentos; al rato el ONN dejó de aceptar cualquier
+media, incluido un MP4 plano y el HLS público de Apple (`state: IDLE`), así
+que la prueba end-to-end en ese equipo quedó inconclusa (pantalla dormida o
+receptor colgado). Lo verificado está en el párrafo siguiente. En el aula el
+camino HLS ya se había visto funcionar contra el Chromecast real.
+
+**Lo verificado (no la promesa):** `present cast` levanta la cadena, genera
+segmentos HLS de 1080p30 + AAC, el servidor responde `206 Partial Content`
+con `Accept-Ranges`, `Content-Type` correcto y `Cache-Control: no-store`, y
+`ffprobe http://127.0.0.1:8138/playlist.m3u8` lee `h264 1920x1080 + aac`
+sobre HTTP; el receptor ACKea el `LOAD` (`{"ok": true}`) y `present stop` deja
+cero procesos y cero puertos. Falta la prueba de 30 min en el aula.
+
 - **Miracast** (`modules/apps/miracast.nix`) — GNOME Network Displays, lo mismo
-  que "Windows+K" en Windows: la app pide el screencast al portal y lo manda a
-  la TV por Wi-Fi Direct. Necesita dos cosas, y las dos viven en módulos
-  compartidos a propósito: `dnsmasq` en el PATH (GND lo invoca por nombre para
-  servir DHCP en la interfaz `p2p-dev-*`) y los puertos 67/udp, 123/udp y
-  7236/tcp+udp en `modules/core/networking.nix`. Sin cualquiera de las dos el
-  link P2P se arma, la TV nunca recibe IP y GND aborta con "connection
-  established .. connection lost" — o se queda cinco minutos colgado y cierra
-  en silencio. Funcionaba en la laptop y estaba roto en el `pc` porque el fix
-  se había quedado en `hosts/laptop` mientras la app la importa
-  `home/default.nix` en los 4 hosts. Diagnóstico: `G_MESSAGES_DEBUG=all
-  gnome-network-displays > gnd.log 2>&1`.
+  que "Windows+K": pide el screencast al portal y lo manda por Wi-Fi Direct.
+  Es el único camino de latencia de video real (~200 ms) y el que usan los
+  compañeros con Windows contra un Samsung M8/Smart View; en Linux depende de
+  que la TV esté en modo "Screen Mirroring" y del P2P del adaptador (`p2p-dev-wlp3s0`
+  existe en el MT7921). `present miracast` hace preflight (¿hay P2P?, ¿hay
+  sinks MICE `_display._tcp`?), lo lanza con `G_MESSAGES_DEBUG=all GST_DEBUG=3`
+  a `~/.local/state/present/miracast.log` y avisa qué falta: ya no falla en
+  silencio. Necesita `dnsmasq` en el PATH (GND lo invoca por nombre para el
+  DHCP en `p2p-dev-*`) y los puertos 67/udp, 123/udp y 7236/tcp+udp, todos en
+  `modules/apps/desktop.nix` (no en `hosts/`: el fix vivía solo en la laptop y
+  el `pc` lo tenía roto en silencio).
+
 - **Mirror / Extended** — `SUPER+D` = **Mirror**, `SUPER+SHIFT+D` = **Extended**.
   Los dos son deterministas: ya no alternan, así que no hay que adivinar cuál te
   tocó. `monitor-mirror.sh` tiene tres invariantes: no toca nunca el monitor
@@ -426,7 +490,8 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
 | `SUPER N` | *netrunner*: btop + nvtop (2 ventanas kitty) |
 | `SUPER SPACE` | Switch keyboard layout (latam/us) |
 | `SUPER L` | Lock session (Caelestia lock + hooks OpenRGB/cliphist) |
-| `SUPER P` variants | Screenshot region (`SUPER SHIFT P`) / window (`SUPER ALT P`) / screen (`SUPER P`) |
+| `SUPER P` variants | Screenshot region (`SUPER SHIFT P`) / window (`SUPER CTRL P`) / screen (`SUPER P`) |
+| `SUPER ALT P` | `present`: menú para presentar (HDMI / Miracast / Chromecast / diagnóstico) |
 | `SUPER CTRL SPACE` | Caelestia launcher |
 | `SUPER CTRL D` / `SUPER CTRL Q` | Caelestia dashboard / session menu |
 | `SUPER CTRL U` / `SUPER CTRL N` | Caelestia utilities panel / sidebar |
@@ -446,6 +511,12 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   4096 a rangos privados) para abrir la sesión desde el celular. No usa
   Tailscale: en la UAZ el FortiGate bloquea su control plane. Para salir de la
   LAN sin Tailscale, `opencode pair --remote --yes`.
+- `present [hdmi|cast|miracast|stop|status|diag]` — presentar la pantalla sin
+  pelearse con el protocolo. `present` abre un menú; `present cast` manda el
+  escritorio a un Chromecast por HLS 1080p30 con audio (puerto 8138, ~2 s);
+  `present miracast` lanza GND con log y preflight; `present hdmi` espeja con
+  `monitor-mirror.sh`; `present diag` junta evidencia. Detalle y límites en
+  "Presentar en clase". Atajo: `SUPER ALT P`.
 - `netrunner` — btop + nvtop en 2 ventanas kitty (nvtop al lado; se cierran a mano).
 - `ytsong` / `ytlist` — download audio from clipboard (yt-dlp, cookies from Brave).
 - `estabilizar_clips` / `estabilizar_clips_gpu` — re-encode clips to CFR 30

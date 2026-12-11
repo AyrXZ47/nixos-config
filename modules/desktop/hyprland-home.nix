@@ -338,6 +338,11 @@ in
       -- no habia forma de saber cual te tocaba.
       hl.bind("SUPER + D", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/monitor-mirror.sh mirror"))
       hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/monitor-mirror.sh extended"))
+      -- SUPER+ALT+P: el entrypoint unico para presentar (menu fuzzel). Elige
+      -- HDMI / Miracast / Chromecast / diagnostico; no reemplaza a SUPER+D,
+      -- que sigue siendo el espejo directo. No usa SUPER+P porque ese ya es
+      -- captura de pantalla (ver binds de hyprshot). Ver modules/apps/present.nix.
+      hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("present"))
       -- Foco entre monitores SIN cambiar de escritorio: el cursor/foco salta al
       -- otro monitor y cada uno sigue mostrando lo suyo (lo que ya hacias a
       -- mano con el mouse). Verificado 2026-10-28: hl.dsp.focus({ monitor = "r" })
