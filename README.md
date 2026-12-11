@@ -91,107 +91,76 @@ Vega 7 de la laptop son ~20 s/frame. `realesrgan-x4plus` queda descartado: con
 
 Los originales sin procesar quedan fuera de git en `~/Videos/wallpapers-src`.
 
-### Presentar en clase (cast, Miracast, HDMI) y disposición de monitores
+### Presentar en clase (Brave, Moonlight, HDMI) y disposición de monitores
 
 Un solo entrypoint: **`present`** (`modules/apps/present.nix`, atajo
-`SUPER ALT P`, menú con `fuzzel`). No hay que saber qué protocolo va por
-debajo; el árbol de decisión es:
+`SUPER ALT P`, menú con `fuzzel`):
 
-| Comando | Qué hace | Latencia típica | Cuándo |
-| ------- | -------- | --------------- | ------ |
-| `present` | menú fuzzel | — | cualquier cosa |
-| `present auto` | HDMI si hay salida externa; si no cast; si no Miracast | — | atajo mental |
+| Comando | Qué hace | Latencia | Notas |
+| ------- | -------- | -------- | ----- |
+| `present brave [url]` | abre Brave con flags de cast; cast en **⋮ → Save and share → Cast** | ~1–2 s | **espejo real**: en la TV no hay reproductor ni barra de tiempo |
+| `present moon` | levanta Sunshine; la TV corre la app **Moonlight** | **~20–40 ms** | el único que se siente como un cable; requiere instalar Moonlight en la TV |
 | `present hdmi` / `present extend` | `monitor-mirror.sh` | ~0 | hay cable |
-| `present cast [tv]` | escritorio completo a un Chromecast (HLS 1080p30 + audio) | ~2 s | TV ONN, Chromecast del aula |
-| `present miracast` | GNOME Network Displays con log y preflight | ~0,2–0,3 s | la TV soporta Smart View/Miracast |
-| `present miracast --check` | busca sinks Miracast 15 s y sale (0 = TV no está en mirroring) | — | en el aula, antes de presentar |
-| `present stop` | corta SOLO lo que arrancó `present` | — | al terminar |
-| `present status` | qué corre, qué segmento se escribe, qué reproduce la TV | — | ¿funciona? |
-| `present diag` | junta evidencia en `~/.local/state/present/diag/*.tar.gz` | — | algo falla |
+| `present cast [tv]` | HLS 1080p30 con audio a un Chromecast | ~2 s | **último recurso**: el receptor lo pinta como video (barra de tiempo) |
+| `present stop` / `status` / `diag` | cortar limpio / qué corre / tar.gz de evidencia | — | |
 
-**Por qué `present cast` y no el backend Chromecast de GND.** Probado en el
-ONN de casa con `G_MESSAGES_DEBUG=all GST_DEBUG=3`: GND conecta el canal de
-control, manda `LOAD` con `contentType: video/x-matroska` y
-`streamType: LIVE` a un puerto **efímero** (`41005`, `44867`…), y el receptor
-contesta `LOAD_CANCELLED`; nunca pide un solo byte. Son dos bugs sumados:
-Matroska no es un contenedor que el Default Media Receiver acepte, y el
-firewall no abre puertos efímeros (solo estaban 7236 y 67/123). Por eso GND
-lista el Chromecast, "conecta" y muere en silencio: `Sharing initialized` →
-`Stream destroyed`. Los elementos GStreamer **no** faltaban
-(`present diag` los inspecciona: `multisocketsink`, `vah264enc`, `x264enc`,
-`matroskamux`, `pipewiresrc` todos `ok`), así que agregar plugins no arregla
-nada. `present cast` evita las dos cosas: **HLS** (`application/vnd.apple.mpegurl`,
-lo que el receptor sí reproduce) en el **puerto fijo 7236** (ya abierto en
-`modules/apps/desktop.nix`), y `LOAD` con `streamType: LIVE`.
-
-**La cadena de `present cast`** (todo en un núcleo al ~8%, no en `ffmpeg` de
-CPU):
+**Brave es el camino principal, y ahora con flags.** El cast de Chromium usa
+**Cast Streaming** (UDP, frames con ACK/NACK), que es espejo real: la TV no
+muestra reproductor, se ve como un HDMI con latencia. Sus dos problemas
+—calidad baja y ~2 s— son del *encoder y del bitrate negociado*, y se atacan
+con flags que existen en este Brave (verificados con `grep -a` sobre el
+binario 1.100.62, no copiados de un blog):
 
 ```
-wf-recorder -c h264_vaapi -p g=30 -r 30 -D -a <monitor>   # captura + encode GPU
-   → FIFO MPEG-TS → ffmpeg -c copy → HLS 1s (playlist + segmentos)
-   → HTTP :7236 (Range, HTTP/1.1, no-store en la playlist) → Chromecast
+--cast-streaming-force-enable-hardware-h264         # H264 por VAAPI, no VP8 de CPU
+--enable-features=CastStreamingOfferHardwareFirst   # preferir codec de hardware
+                  ,CastMirroringNativeNV12          # evita una conversión de color
+                  ,CastStreamingMaxVideoBitrate:max_bitrate_mbps/25
+                  ,CastStreaming60fps               # opt-in: PRESENT_60=1
 ```
 
-Tres detalles que eran la causa de los "minutos de latencia" del HLS viejo:
-`-D` (`--no-damage`) fuerza frames aunque la diapositiva esté quieta — sin
-eso el vivo se atasca en una pantalla estática y el receptor se atrasa
-pidiendo segmentos ya borrados (bucle 404); GOP de 1 s (`-p g=30`) para que
-cada segmento tenga exactamente un keyframe; y `wf-recorder` usa
-**wlr-screencopy**, no el portal, así que `present cast` **no abre el diálogo
-"Select what to share"**. El audio va del monitor del sink por defecto
-(`wpctl inspect @DEFAULT_AUDIO_SINK@` → `<sink>.monitor`).
+`present brave` los aplica; **Chromium no acepta flags nuevos en una instancia
+viva**, así que si Brave está corriendo sin ellos lo cierra (TERM al proceso
+principal, que guarda la sesión) y lo reabre con `--restore-last-session`. Si
+ya los tiene, solo abre la URL. Los 25 Mbps son un *techo*: Chromium sigue
+bajando el bitrate si la red pierde, pero deja de negociar los ~2 Mbps que
+daban la "calidad malísima".
 
-**Tres trampas más, encontradas midiendo contra el ONN** (no estaban en el
-diagnóstico original y las tres hacían que el receptor pidiera el manifiesto y
-se quedara en `IDLE`):
+**Moonlight/Sunshine es el camino de latencia real.** Sunshine captura con
+`wlgrab` (`wlr-screencopy`, sin portal) y encodea por VAAPI; el televisor
+corre la app Moonlight. Verificado acá: arranca en Hyprland, ve `eDP-1`,
+crea `h264_vaapi`/`hevc_vaapi` y abre `47984/47989/47990`.
+`present moon` imprime los tres pasos (instalar la app en la TV, crear
+usuario/clave en `https://<ip>:47990`, cargar el PIN). Es el único camino que
+no pasa por un protocolo de *media*: es streaming de video interactivo, con
+audio y sin reproductor.
 
-1. **El puerto tiene que estar abierto por el firewall.** En 8138 (sin regla)
-   el televisor no manda ni un byte; en 7236 (abierto) pide el manifiesto al
-   instante. GND sufre lo mismo porque usa un puerto efímero por sesión.
-2. **La playlist se escribe con `+temp_file`.** Sin eso ffmpeg la trunca y
-   reescribe en el lugar y el receptor alcanza a leer un manifiesto incompleto;
-   lee la playlist, no ve segmentos y abandona.
-3. **Ventana HLS de 6 segmentos (`hls_list_size 6`), no 3.** Con 3 el receptor
-   se queda sin margen y corta al primer segmento; con 6 reproduce continuo.
+**GND/Miracast se retiró** (`modules/apps/miracast.nix` ya no existe). Probado
+dos veces contra el ONN: lista el dispositivo, conecta el canal de control,
+manda `LOAD` con `contentType: video/x-matroska` y `streamType: LIVE` a un
+puerto **efímero** (`41005`, `44867`…) y el receptor contesta `LOAD_CANCELLED`
+sin pedir un byte; en la TV solo aparece el ícono de transmisión y de ahí no
+pasa. No era un plugin faltante (`present diag` verificaba `multisocketsink`,
+`vah264enc`, `x264enc`, `matroskamux`, `pipewiresrc`: todos `ok`). Sin un
+sink Miracast real en casa no hay forma de validar el camino P2P, y el único
+resultado reproducible fue el fallo silencioso. En Linux no existe un emisor
+AirPlay ni un Miracast que funcione de forma confiable: por eso el cast real
+termina siendo Chromium (Brave) o Moonlight, no los protocolos de espejo
+nativos.
 
-Además, un receptor de Android TV se duerme a los pocos minutos y deja de
-aceptar media aunque siga contestando el canal de control (el ONN lo hace, y
-el HLS público de Apple también falla en ese estado). `present cast` lo
-detecta y reinicia la app receptora (`quit_app` + `start_app`) antes de
-reenviar el `LOAD`; reenviar el `LOAD` solo no alcanza.
+**`present cast` (HLS) queda como último recurso** para un Chromecast que no
+tenga otra cosa, con estas verdades medidas:
 
-**Verificado end-to-end en el ONN `TV de Sala`**: `present cast` termina con
-`exit 0` **en 12,9 s** sin tocar la tele a mano (incluye despertar el
-receptor), el receptor pide los segmentos, `present status` reporta
-`TV: PLAYING` y `present stop` deja cero procesos y cero puertos. También: el
-servidor responde `206 Partial Content` con `Accept-Ranges`, MIME correcto y
-`Cache-Control: no-store`; `ffprobe` lee `h264 1920x1080 + aac`; y el audio
-del monitor se captura de verdad (`volumedetect` del segmento: -47 dB en
-silencio, **-28,5 dB con un tono de 880 Hz sonando**).
-
-**Por qué no se baja de ~1,5–2 s con HLS** (medido, no supuesto): con
-segmentos de 0,5 s el lag de fetch fue 0,57 s contra 0,47 s con 1 s. El
-receptor bufferea por *tiempo*, no por cantidad de segmentos, así que acortar
-el segmento no baja la latencia y solo duplica los requests. HLS tiene un piso
-de buffer que no controlamos; por eso el camino de <300 ms es Miracast, y el
-`--check` de arriba sirve para saber en 15 s si la TV del aula lo va a aceptar.
-
-Falta la pasada de 30 min y la prueba en el aula / M8 (es lo único que no se
-puede hacer desde acá: no hay sink Miracast en casa).
-
-- **Miracast** (`modules/apps/miracast.nix`) — GNOME Network Displays, lo mismo
-  que "Windows+K": pide el screencast al portal y lo manda por Wi-Fi Direct.
-  Es el único camino de latencia de video real (~200 ms) y el que usan los
-  compañeros con Windows contra un Samsung M8/Smart View; en Linux depende de
-  que la TV esté en modo "Screen Mirroring" y del P2P del adaptador (`p2p-dev-wlp3s0`
-  existe en el MT7921). `present miracast` hace preflight (¿hay P2P?, ¿hay
-  sinks MICE `_display._tcp`?), lo lanza con `G_MESSAGES_DEBUG=all GST_DEBUG=3`
-  a `~/.local/state/present/miracast.log` y avisa qué falta: ya no falla en
-  silencio. Necesita `dnsmasq` en el PATH (GND lo invoca por nombre para el
-  DHCP en `p2p-dev-*`) y los puertos 67/udp, 123/udp y 7236/tcp+udp, todos en
-  `modules/apps/desktop.nix` (no en `hosts/`: el fix vivía solo en la laptop y
-  el `pc` lo tenía roto en silencio).
+- Funciona: `exit 0` en 12,9 s, `TV: PLAYING`, 318 segmentos en 5 min, lag de
+  fetch mediano 0,47 s, audio capturado del monitor (`volumedetect`: -47 dB en
+  silencio vs -28,5 dB con un tono de 880 Hz), y `stop` sin procesos.
+- El receptor lo muestra **como video**, con barra de tiempo; eso no se puede
+  cambiar desde el emisor (es el Default Media Receiver).
+- No baja de ~1,5–2 s: con segmentos de 0,5 s el lag fue 0,57 s (peor que 0,47
+  con 1 s) porque el receptor bufferea por tiempo, no por cantidad.
+- Tres trampas que costaron horas y quedaron arregladas: puerto abierto en el
+  firewall (7236), playlist escrita con `+temp_file` (sin eso el receptor lee
+  un manifiesto a medio escribir y abandona) y ventana de 6 segmentos.
 
 - **Mirror / Extended** — `SUPER+D` = **Mirror**, `SUPER+SHIFT+D` = **Extended**.
   Los dos son deterministas: ya no alternan, así que no hay que adivinar cuál te
@@ -516,7 +485,7 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
 | `SUPER SPACE` | Switch keyboard layout (latam/us) |
 | `SUPER L` | Lock session (Caelestia lock + hooks OpenRGB/cliphist) |
 | `SUPER P` variants | Screenshot region (`SUPER SHIFT P`) / window (`SUPER CTRL P`) / screen (`SUPER P`) |
-| `SUPER ALT P` | `present`: menú para presentar (HDMI / Miracast / Chromecast / diagnóstico) |
+| `SUPER ALT P` | `present`: menú para presentar (Brave / Moonlight / HDMI / diagnóstico) |
 | `SUPER CTRL SPACE` | Caelestia launcher |
 | `SUPER CTRL D` / `SUPER CTRL Q` | Caelestia dashboard / session menu |
 | `SUPER CTRL U` / `SUPER CTRL N` | Caelestia utilities panel / sidebar |
@@ -536,12 +505,14 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   4096 a rangos privados) para abrir la sesión desde el celular. No usa
   Tailscale: en la UAZ el FortiGate bloquea su control plane. Para salir de la
   LAN sin Tailscale, `opencode pair --remote --yes`.
-- `present [hdmi|cast|miracast|stop|status|diag]` — presentar la pantalla sin
-  pelearse con el protocolo. `present` abre un menú; `present cast` manda el
-  escritorio a un Chromecast por HLS 1080p30 con audio (puerto 7236, ~2 s);
-  `present miracast` lanza GND con log y preflight; `present hdmi` espeja con
-  `monitor-mirror.sh`; `present diag` junta evidencia. Detalle y límites en
-  "Presentar en clase". Atajo: `SUPER ALT P`.
+- `present [brave|moon|hdmi|cast|stop|status|diag]` — presentar sin pelearse
+  con el protocolo. `present` abre un menú; `present brave` abre Brave con los
+  flags de cast (Cast Streaming: espejo real, sin reproductor en la TV; cast en
+  ⋮ → Save and share → Cast); `present moon` levanta Sunshine para la app
+  Moonlight de la TV (~20-40 ms, el más rápido); `present cast` es HLS a un
+  Chromecast (funciona pero se ve como video); `present hdmi` espeja con
+  `monitor-mirror.sh`; `present diag` junta evidencia. Detalle en "Presentar en
+  clase". Atajo: `SUPER ALT P`.
 - `netrunner` — btop + nvtop en 2 ventanas kitty (nvtop al lado; se cierran a mano).
 - `ytsong` / `ytlist` — download audio from clipboard (yt-dlp, cookies from Brave).
 - `estabilizar_clips` / `estabilizar_clips_gpu` — re-encode clips to CFR 30

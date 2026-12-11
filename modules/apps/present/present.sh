@@ -2,13 +2,12 @@
 #
 # Árbol de decisión (ver README, sección "Presentar en clase"):
 #   present                menú (fuzzel)
-#   present auto           HDMI si hay salida externa; si no, cast; si no, miracast
+#   present brave [url]    abre Brave con flags de cast; cast en ⋮ > Save and share > Cast
+#   present moon           Sunshine + app Moonlight en la TV (latencia ~20-40 ms)
+#   present auto           HDMI si hay salida externa; si no, Brave
 #   present hdmi           espeja a la salida externa (monitor-mirror.sh)
 #   present extend         extiende (des-espeja)
-#   present miracast       GNOME Network Displays con log y preflight
-#   present miracast --check  busca sinks Miracast 15s y sale
-#   present cast [nombre]  escritorio completo a un Chromecast por HLS con audio
-#                          (PRESENT_SEG=0.5 probado: no mejora latencia)
+#   present cast [nombre]  HLS a un Chromecast (ultimo recurso: se ve como video)
 #   present stop           corta TODO lo que arrancó present (no toca apps)
 #   present status         qué está corriendo y qué está reproduciendo la TV
 #   present diag           junta evidencia en un tar.gz
@@ -232,7 +231,7 @@ cmd_stop() {
   if [ -n "${wpid:-}" ] && [ "$wpid" != "$$" ]; then
     kill -TERM "$wpid" 2>/dev/null || true
   fi
-  kill_one gnd; kill_one wf; kill_one ff; kill_one http
+  kill_one sunshine; kill_one gnd; kill_one wf; kill_one ff; kill_one http
   if [ -n "${ip:-}" ]; then
     python3 "$CAST_CLIENT" stop "$ip" >/dev/null 2>&1 || true
   fi
@@ -276,58 +275,11 @@ cmd_extend() {
   "$s" extended
 }
 
-cmd_miracast_check() {
-  mkdir -p "$STATE"
-  local bin log pid p2p p2ps mice found
-  bin=$(command -v gnome-network-displays) || err "falta gnome-network-displays"
-  p2p=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi-p2p"{print $1}' | head -1)
-  log="$STATE/miracast-check.log"
-  : >"$log"
-  G_MESSAGES_DEBUG=all GST_DEBUG=1 "$bin" >"$log" 2>&1 &
-  pid=$!
-  sleep 15
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-  p2ps=$(grep -c 'WFDP2PProvider: Found a new sink' "$log" 2>/dev/null || true)
-  mice=$(grep -c 'NdWFDMiceProvider: Creating sink' "$log" 2>/dev/null || true)
-  printf 'Wi-Fi P2P : %s\n' "${p2p:-NO DISPONIBLE}"
-  printf 'WFD P2P   : %s sink(s)\n' "${p2ps:-0}"
-  printf 'WFD MICE  : %s sink(s)\n' "${mice:-0}"
-  grep -E 'WFDP2PProvider: Found a new sink|NdWFDMiceProvider: Creating sink' "$log" 2>/dev/null |
-    sed 's/.*Gnd-DEBUG: [0-9:.]* //' || true
-  found=$(( ${p2ps:-0} + ${mice:-0} ))
-  if [ "$found" -eq 0 ]; then
-    msg "Miracast: 0 sinks. Poné la TV en Screen Mirroring / Smart View (y misma red)." 9000
-    echo "present: 0 sinks Miracast (log: $log)"
-    return 1
-  fi
-  msg "Miracast: $found sink(s) encontrados" 6000
-  return 0
-}
-
-cmd_miracast() {
-  mkdir -p "$STATE"
-  if [ "${1:-}" = "--check" ]; then cmd_miracast_check; return; fi
-  local p2p mice
-  p2p=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi-p2p"{print $1}' | head -1)
-  [ -n "$p2p" ] || err "este equipo no expone Wi-Fi P2P (falta driver/NetworkManager P2P)"
-  mice=$(avahi-browse -rtp _display._tcp 2>/dev/null | awk -F';' '/^=/{print $4}' | sort -u | tr '\n' ' ')
-  log "miracast: p2p=$p2p mice='${mice}'"
-  G_MESSAGES_DEBUG=all GST_DEBUG=3 gnome-network-displays >>"$STATE/miracast.log" 2>&1 &
-  echo $! >"$STATE/gnd.pid"
-  if [ -n "$mice" ]; then
-    msg "Miracast: sinks MICE visibles. Elegí la TV en la ventana." 6000
-  else
-    msg "Miracast: poné la TV en Screen Mirroring / Smart View. Log: $STATE/miracast.log" 8000
-  fi
-}
-
 cmd_auto() {
   local mons
   mons=$(hyprctl monitors -j 2>/dev/null | jq 'map(select(.disabled==false))|length' 2>/dev/null || echo 1)
   if [ "${mons:-1}" -ge 2 ]; then cmd_hdmi; return; fi
-  if [ -n "$(sinks)" ]; then cmd_cast; return; fi
-  cmd_miracast
+  cmd_brave
 }
 
 cmd_diag() {
@@ -342,8 +294,7 @@ cmd_diag() {
   nmcli device status >"$d/nmcli-device.txt" 2>&1 || true
   nmcli -f all device show >"$d/nmcli-all.txt" 2>&1 || true
   avahi-browse -art >"$d/avahi.txt" 2>&1 || true
-  { echo '_googlecast._tcp'; avahi-browse -rtp _googlecast._tcp; \
-    echo '_display._tcp (MICE)'; avahi-browse -rtp _display._tcp; } >"$d/mdns-cast.txt" 2>&1 || true
+  avahi-browse -rtp _googlecast._tcp >"$d/mdns-cast.txt" 2>&1 || true
   pw-dump >"$d/pw-dump.json" 2>&1 || true
   wpctl status >"$d/wpctl.txt" 2>&1 || true
   hyprctl monitors all -j >"$d/monitors.json" 2>&1 || true
@@ -359,7 +310,7 @@ cmd_diag() {
     done >"$d/gst-elements.txt" 2>&1 || true
   journalctl --user -b -n 400 >"$d/journal-user.log" 2>&1 || true
   journalctl --user -b -n 400 -t xdg-desktop-portal-hyprland >"$d/portal.log" 2>&1 || true
-  for f in miracast.log wf.log ff.log http.log present.log; do
+  for f in sunshine.log brave.log wf.log ff.log http.log present.log; do
     [ -f "$STATE/$f" ] && tail -n 300 "$STATE/$f" >"$d/$f" || true
   done
   tar -czf "$d.tar.gz" -C "$d/.." "$(basename "$d")"
@@ -367,23 +318,91 @@ cmd_diag() {
   echo "$d.tar.gz"
 }
 
+# Brave/cast de Chromium: usa Cast Streaming (UDP), que es espejo real: en la
+# TV NO aparece reproductor ni barra de tiempo (a diferencia de `present cast`,
+# que es un HLS y el receptor lo pinta como video). Chromium NO aplica flags
+# nuevos a una instancia viva (las forwardea y las ignora), así que si Brave
+# corre sin los flags se cierra y se reabre con `--restore-last-session`; si ya
+# los tiene, solo se abre la URL.
+cmd_brave() {
+  mkdir -p "$STATE"
+  local url="${1:-}" host main feats
+  host=$(command -v brave) || err "falta brave"
+  # Nombres verificados con `grep -a` en el binario de Brave 1.100.62:
+  #   cast-streaming-force-enable-hardware-h264, CastStreamingOfferHardwareFirst,
+  #   CastMirroringNativeNV12, CastStreamingMaxVideoBitrate (+ max_bitrate_mbps),
+  #   CastStreaming60fps. Los tres primeros son los del default del wrapper de
+  #   nixpkgs: se repiten porque un segundo --enable-features pisa al primero.
+  # 25 Mbps arregla la calidad (el default negocia mucho menos) y el encode
+  # H264 por hardware baja CPU y latencia. 60fps es opt-in (PRESENT_60=1).
+  feats="AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,WaylandWindowDecorations"
+  feats="$feats,CastStreamingOfferHardwareFirst,CastMirroringNativeNV12"
+  feats="$feats,CastStreamingMaxVideoBitrate:max_bitrate_mbps/25"
+  [ "${PRESENT_60:-0}" = "1" ] && feats="$feats,CastStreaming60fps"
+  local args=(
+    --cast-streaming-force-enable-hardware-h264
+    --enable-features="$feats"
+  )
+
+  main=$(pgrep -f 'opt/brave.com/brave/brave --' 2>/dev/null | head -1 || true)
+  [ -z "$main" ] && main=$(pgrep -x brave 2>/dev/null | head -1 || true)
+  if [ -n "$main" ] && ! tr '\0' '\n' <"/proc/$main/cmdline" 2>/dev/null |
+       grep -q 'cast-streaming-force-enable-hardware-h264'; then
+    msg "Brave: reiniciando para aplicar los flags de cast" 4000
+    log "brave: reinicio (pid $main sin flags)"
+    # TERM SOLO al proceso principal: así guarda la sesión y `--restore-last-session`
+    # reabre las pestañas. Matar todos los procesos a la vez pierde la sesión.
+    kill -TERM "$main" 2>/dev/null || true
+    for _ in $(seq 1 40); do kill -0 "$main" 2>/dev/null || break; sleep 0.25; done
+    kill -KILL "$main" 2>/dev/null || true
+    args+=(--restore-last-session)
+  fi
+
+  nohup "$host" "${args[@]}" ${url:+"$url"} >>"$STATE/brave.log" 2>&1 &
+  msg "Brave listo. Menú ⋮ → 'Save and share' → Cast → 'Cast desktop' (espejo, sin reproductor)." 10000
+}
+
+# Moonlight/Sunshine: el único camino de latencia de video real (~20-40 ms) y
+# sin reproductor. Sunshine captura con wlgrab (wlr-screencopy, sin portal) y
+# encodea por VAAPI; el televisor corre la app Moonlight. Verificado acá:
+# arranca, levanta 47984/47989/47990 y ve el monitor eDP-1.
+cmd_moon() {
+  mkdir -p "$STATE"
+  local ip
+  ip=$(local_ip_for 1.1.1.1)
+  [ -n "$ip" ] || err "sin IP de LAN"
+  if ! alive sunshine; then
+    nohup sunshine capture=wlr encoder=vaapi fps=60 address=0.0.0.0 \
+      >>"$STATE/sunshine.log" 2>&1 &
+    echo $! >"$STATE/sunshine.pid"
+    sleep 3
+    alive sunshine || err "sunshine no arrancó (ver $STATE/sunshine.log)"
+  fi
+  echo "Moonlight (latencia ~20-40 ms, sin reproductor en la TV):"
+  echo "  1) Instalá la app Moonlight en la TV (Play Store / APK)."
+  echo "  2) Primera vez: abrí https://$ip:47990 y creá usuario y clave."
+  echo "  3) En Moonlight agregá $ip; copiá el PIN y cargalo en el web UI."
+  echo "  Si la TV no conecta: sudo nixos-rebuild switch (abre 47984-48010)."
+  msg "Moonlight: PC en $ip. Web UI https://$ip:47990. App Moonlight en la TV." 15000
+}
+
 cmd_menu() {
   local choice
   choice=$(cat <<'EOF' | fuzzel --dmenu --prompt 'present > ' --lines 7
+Brave (cast, mirroring)
+Moonlight (baja latencia, app en la TV)
 Espejo local (HDMI)
 Extender (HDMI)
-Miracast (TV / Smart View)
-Chromecast (HLS, audio)
 Estado
 Detener
 Diagnóstico
 EOF
 ) || return 0
   case "$choice" in
+    "Brave (cast, mirroring)") cmd_brave ;;
+    "Moonlight (baja latencia, app en la TV)") cmd_moon ;;
     "Espejo local (HDMI)") cmd_hdmi ;;
     "Extender (HDMI)") cmd_extend ;;
-    "Miracast (TV / Smart View)") cmd_miracast ;;
-    "Chromecast (HLS, audio)") cmd_cast ;;
     "Estado") cmd_status ;;
     "Detener") cmd_stop ;;
     "Diagnóstico") cmd_diag ;;
@@ -396,7 +415,8 @@ case "${1:-menu}" in
   auto) cmd_auto ;;
   hdmi|mirror) cmd_hdmi ;;
   extend) cmd_extend ;;
-  miracast) shift || true; cmd_miracast "${1:-}" ;;
+  brave) shift || true; cmd_brave "${1:-}" ;;
+  moon|moonlight) cmd_moon ;;
   cast) shift || true; [ $# -gt 0 ] && PRESENT_SINK="$*"; cmd_cast ;;
   stop) cmd_stop ;;
   status) cmd_status ;;
@@ -407,13 +427,12 @@ case "${1:-menu}" in
 present: un solo comando para presentar desde NixOS en cualquier pantalla.
 
   present                menú (fuzzel)
-  present auto           HDMI si hay salida externa; si no, cast; si no, miracast
+  present auto           HDMI si hay salida externa; si no, Brave
   present hdmi           espeja a la salida externa (monitor-mirror.sh)
   present extend         extiende (des-espeja)
-  present miracast       GNOME Network Displays con log y preflight
-  present miracast --check  busca sinks Miracast 15s y sale (0 sinks = TV apagada)
-  present cast [nombre]  escritorio completo a un Chromecast por HLS con audio
-                         (PRESENT_SEG=0.5 probado: no baja la latencia)
+  present brave [url]    Brave con flags de cast (cast: ⋮ > Save and share > Cast)
+  present moon           Moonlight/Sunshine: baja latencia real (app en la TV)
+  present cast [nombre]  HLS a un Chromecast (se ve como video: ultimo recurso)
   present stop           corta TODO lo que arrancó present (no toca apps)
   present status         qué está corriendo y qué está reproduciendo la TV
   present diag           junta evidencia en un tar.gz

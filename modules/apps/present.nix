@@ -1,7 +1,7 @@
-# present: un entrypoint para presentar desde NixOS en cualquier pantalla.
-# Reemplaza la cadena manual de wf-recorder + ffmpeg + catt que quedaba en
-# /tmp y se perdía. El detalle de por qué HLS y no GND para Chromecast está
-# en el encabezado de present/present.sh y en el README ("Presentar en clase").
+# present: un entrypoint para presentar desde NixOS.
+# Camino principal: Brave con flags de Cast Streaming (espejo real, sin
+# reproductor en el televisor). `present cast` (HLS) queda como último recurso:
+# el receptor lo pinta como video, con barra de tiempo. GND/Miracast se retiró.
 #
 # Va en home (no en el sistema) porque captura la pantalla de la sesión
 # Wayland y lanza procesos del usuario. El único pedazo de sistema es el
@@ -56,8 +56,10 @@ let
       # UI y avisos
       fuzzel
       libnotify
-      # Miracast
-      gnome-network-displays
+      # cast por Chromium (Brave): espejo real, sin reproductor en la TV
+      brave
+      # baja latencia real: Sunshine host, app Moonlight en la TV
+      sunshine
     ];
     text = builtins.replaceStrings
       [ "@hlsServer@" "@castClient@" "@gstPlugins@" ]

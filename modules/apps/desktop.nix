@@ -9,21 +9,20 @@
   # lo necesitan (la VM sí, porque conserva escritorio).
   programs.kdeconnect.enable = true;
 
-  # Miracast / Wi-Fi Display: puertos del DHCP-P2P, NTP y RTSP de WFD. La app
-  # y dnsmasq viven en home vía ./miracast.nix.
-  # 7236/tcp lo reusa `present cast` (present.nix) para el vivo HLS: el
-  # receptor Cast tiene que poder pedir la playlist y los segmentos a la
-  # laptop, y con un puerto efímero el firewall los bloquea (eso es lo que
-  # rompía a GND, que además usa un puerto random por diseño). Es el mismo
-  # puerto del RTSP de WFD: cast y miracast no se usan a la vez.
-  networking.firewall.allowedTCPPorts = [ 7236 ];
-  networking.firewall.allowedUDPPorts = [ 67 123 7236 ];
+  # Puertos de presentar (modules/apps/present.nix):
+  #  - 7236/tcp: vivo HLS de `present cast` (último recurso; el receptor Cast
+  #    tiene que poder pedir playlist y segmentos a la laptop).
+  #  - 47984/47989/47990 tcp + 47998-48000 udp: Moonlight/Sunshine, el camino
+  #    de baja latencia (`present moon`). 47990 es el web UI de pairing.
+  # Miracast/GND se retiró: nunca funcionó (Matroska + puerto aleatorio + el
+  # sink no aparece), así que los puertos del WFD (67/123/7236 udp) sobran.
+  networking.firewall.allowedTCPPorts = [ 7236 47984 47989 47990 48010 ];
+  networking.firewall.allowedUDPPorts = [ 47998 47999 48000 ];
 
   # Apps de escritorio que se configuran desde Home Manager.
   home-manager.users.yovick = {
     imports = [
       ./dolphin.nix
-      ./miracast.nix
       ./present.nix
     ];
 
