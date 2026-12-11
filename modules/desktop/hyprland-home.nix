@@ -338,8 +338,8 @@ in
       -- no habia forma de saber cual te tocaba.
       hl.bind("SUPER + D", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/monitor-mirror.sh mirror"))
       hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("${config.xdg.configHome}/hypr/scripts/monitor-mirror.sh extended"))
-      -- SUPER+ALT+P: el entrypoint unico para presentar (menu fuzzel). Elige
-      -- HDMI / Miracast / Chromecast / diagnostico; no reemplaza a SUPER+D,
+      -- SUPER+ALT+P: el entrypoint unico para presentar (menu fuzzel). Abre
+      -- Brave con los flags de cast o espeja por HDMI; no reemplaza a SUPER+D,
       -- que sigue siendo el espejo directo. No usa SUPER+P porque ese ya es
       -- captura de pantalla (ver binds de hyprshot). Ver modules/apps/present.nix.
       hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("present"))

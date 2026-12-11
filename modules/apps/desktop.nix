@@ -9,15 +9,9 @@
   # lo necesitan (la VM sí, porque conserva escritorio).
   programs.kdeconnect.enable = true;
 
-  # Puertos de presentar (modules/apps/present.nix):
-  #  - 7236/tcp: vivo HLS de `present cast` (último recurso; el receptor Cast
-  #    tiene que poder pedir playlist y segmentos a la laptop).
-  #  - 47984/47989/47990 tcp + 47998-48000 udp: Moonlight/Sunshine, el camino
-  #    de baja latencia (`present moon`). 47990 es el web UI de pairing.
-  # Miracast/GND se retiró: nunca funcionó (Matroska + puerto aleatorio + el
-  # sink no aparece), así que los puertos del WFD (67/123/7236 udp) sobran.
-  networking.firewall.allowedTCPPorts = [ 7236 47984 47989 47990 48010 ];
-  networking.firewall.allowedUDPPorts = [ 47998 47999 48000 ];
+  # Presentar (modules/apps/present.nix) no abre puertos: el cast de Brave va
+  # por UDP saliente hacia la TV y HDMI es local. Se retiraron GND/Miracast
+  # (nunca conectó), el HLS de `present cast` (7236) y Moonlight/Sunshine.
 
   # Apps de escritorio que se configuran desde Home Manager.
   home-manager.users.yovick = {

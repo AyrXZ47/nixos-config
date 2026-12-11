@@ -62,15 +62,6 @@
   # kdeconnect: los puertos 1714-1764 viven en modules/core/networking.nix
   # (compartido por los 4 hosts).
 
-  # Miracast (gnome-network-displays -> Smart View de TVs Samsung): el paquete
-  # y el dnsmasq del DHCP-P2P viven en modules/apps/desktop.nix (home,
-  # pc/laptop/vm) y los puertos 67/123/7236 en modules/core/networking.nix. No
-  # se duplican aca: tenerlos solo en este host era justamente el bug que
-  # dejaba al pc con GND roto.
-  # ponytail: GND 0.99 tiene SIGABRTs conocidos (gitlab #466, flathub #89);
-  # si vuelve a tirar, correr con debug y comparar con los issues de upstream:
-  #   G_MESSAGES_DEBUG=all gnome-network-displays > gnd.log 2>&1
-
   # Identidad de git: modules/core/common-host.nix (misma en los 4 hosts).
 
 }

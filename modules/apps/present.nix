@@ -1,34 +1,15 @@
 # present: un entrypoint para presentar desde NixOS.
 # Camino principal: Brave con flags de Cast Streaming (espejo real, sin
-# reproductor en el televisor). `present cast` (HLS) queda como último recurso:
-# el receptor lo pinta como video, con barra de tiempo. GND/Miracast se retiró.
+# reproductor en el televisor). El resto es HDMI vía monitor-mirror.sh.
+# GND/Miracast y el HLS se retiraron: el primero nunca conectó y el segundo el
+# receptor lo pinta como video con barra de tiempo.
 #
-# Va en home (no en el sistema) porque captura la pantalla de la sesión
-# Wayland y lanza procesos del usuario. El único pedazo de sistema es el
-# puerto 7236 en el firewall (el mismo del RTSP de WFD): vive en
-# modules/apps/desktop.nix.
+# Va en home (no en el sistema) porque lanza apps de la sesión. No necesita
+# ningún puerto de firewall: el cast de Chromium sale por UDP hacia la TV y
+# HDMI es local.
 { pkgs, ... }:
 
 let
-  py = pkgs.python3.withPackages (ps: [ ps.pychromecast ]);
-
-  hlsServer = pkgs.writeText "present-hls-server.py"
-    (builtins.readFile ./present/present-hls-server.py);
-  castClient = pkgs.writeText "present-cast.py"
-    (builtins.readFile ./present/present-cast.py);
-
-  # Los mismos plugins que ve GND (el wrapper de la app los pone en su
-  # GST_PLUGIN_SYSTEM_PATH). `present diag` los inspecciona con este path para
-  # no reportar "FALTA" por un plugin path vacío.
-  gstPlugins = pkgs.lib.makeSearchPath "lib/gstreamer-1.0"
-    (with pkgs.gst_all_1; [
-      gstreamer
-      gst-plugins-base
-      gst-plugins-good
-      gst-plugins-bad
-      gst-plugins-ugly
-    ]);
-
   present = pkgs.writeShellApplication {
     name = "present";
     runtimeInputs = with pkgs; [
@@ -42,29 +23,19 @@ let
       jq
       curl
       gnutar
-      # descubrimiento y control
+      # diagnóstico
       avahi
       networkmanager
       iw
-      gst_all_1.gstreamer
-      py
-      # captura / encode / servidor
-      wf-recorder
-      ffmpeg
       pipewire
       wireplumber
       # UI y avisos
       fuzzel
       libnotify
-      # cast por Chromium (Brave): espejo real, sin reproductor en la TV
+      # cast real: Chromium (espejo sin reproductor en la TV)
       brave
-      # baja latencia real: Sunshine host, app Moonlight en la TV
-      sunshine
     ];
-    text = builtins.replaceStrings
-      [ "@hlsServer@" "@castClient@" "@gstPlugins@" ]
-      [ "${hlsServer}" "${castClient}" "${gstPlugins}" ]
-      (builtins.readFile ./present/present.sh);
+    text = builtins.readFile ./present/present.sh;
   };
 in
 {
