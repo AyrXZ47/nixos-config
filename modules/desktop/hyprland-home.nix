@@ -3,6 +3,11 @@
 let
   wallpapersDir = ../../assets/wallpapers;
 
+  # Python con evdev para el daemon del gesto de 3 dedos en pantalla tactil
+  # (hypr/scripts/touch-workspace-gestures.py). evdev sale de nixpkgs con
+  # binario en cache.
+  touchPython = pkgs.python3.withPackages (ps: [ ps.evdev ]);
+
   # pc: el DP-1 (MSI MAG 255XF) soporta 10-bit a 300 Hz y lo verificamos en
   # vivo (XRGB2101010). Sin bitdepth, Hyprland activa wide color gamut al
   # entrar un video fullscreen y avisa "display is not in 10-bit mode"; el
@@ -156,10 +161,11 @@ in
           sensitivity = 0.0,
         },
 
-        -- Pantalla tactil: swipe con UN dedo por el borde superior/inferior de la
-        -- pantalla = cambiar de workspace. ES el gesto que el user SI usa
-        -- (restaurado 2026-08-17; el gesto de 3 dedos del TRACKPAD que no
-        -- usaba sigue fuera: intertouch + hl.gesture eliminados).
+        -- Pantalla tactil: swipe con UN dedo desde el borde = cambiar de
+        -- workspace (lo maneja Hyprland). El gesto de 3 DEDOS en cualquier
+        -- parte lo hace el daemon touch-workspace-gestures.py (evdev), porque
+        -- hl.gesture es solo touchpad. El gesto de 3 dedos del TRACKPAD sigue
+        -- fuera (intertouch + hl.gesture eliminados el 2026-08-17).
         gestures = {
           workspace_swipe_touch = true,
         },
@@ -568,6 +574,24 @@ in
     Install = { WantedBy = [ "graphical-session.target" ]; };
   };
 
+  # Gesto de 3 dedos en la pantalla tactil (logica en
+  # hypr/scripts/touch-workspace-gestures.py). El script se autodescubre por
+  # INPUT_PROP_DIRECT: en pc/vm sin touchscreen no abre nada y queda dormido.
+  # No necesita After de Hyprland: descubre el socket vivo en /run/user y un
+  # hyprctl sin instancia falla en silencio hasta que la sesion exista.
+  systemd.user.services.touch-workspace-gestures = {
+    Unit = {
+      Description = "Gesto de 3 dedos en pantalla tactil -> cambiar workspace";
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${config.xdg.configHome}/hypr/scripts/touch-workspace-gestures.py";
+      Environment = [ "HYPRCTL=${config.wayland.windowManager.hyprland.package}/bin/hyprctl" ];
+      Restart = "on-failure";
+      RestartSec = "2s";
+    };
+    Install = { WantedBy = [ "graphical-session.target" ]; };
+  };
   # --- Remote input de KDE Connect (portal RemoteDesktop) ---
   # kdeconnect en Wayland inyecta teclado/raton llamando a org.freedesktop.portal.RemoteDesktop;
   # sin un backend que lo implemente ("Remote input" del celular no hace nada). wlr y gtk no lo
@@ -1060,6 +1084,347 @@ in
           hyprctl eval 'hl.device({ name = "synps/2-synaptics-touchpad", enabled = true })'
           notify-send -t 2000 -a hyprland -u low "Touchpad ON"
         fi
+      '';
+    };
+    # Gesto de 3 dedos en la PANTALLA TACTIL: posar 3 dedos y arrastrar en
+    # horizontal cambia de workspace. Hyprland 0.57 solo tiene swipe de un dedo
+    # desde el borde (gestures.workspace_swipe_touch) y hl.gesture es solo
+    # touchpad, asi que se lee el touchscreen por evdev. No hace grab (la app
+    # tambien recibe el toque) y se autodescubre por INPUT_PROP_DIRECT: en
+    # hosts sin touchscreen el servicio queda inerte. --debug lo cuenta por
+    # stderr; --self-test es el check runnable de la logica.
+    "hypr/scripts/touch-workspace-gestures.py" = {
+      executable = true;
+      text = ''
+        #!${touchPython}/bin/python3
+        """3 dedos en la pantalla tactil: arrastrar en horizontal = cambiar workspace.
+
+        Hyprland 0.57 solo cambia de workspace con UN dedo desde el borde
+        (gestures.workspace_swipe_touch). El sistema `hl.gesture` es solo touchpad
+        (libinput manda pointer-gestures, que un touchscreen no emite), y hyprgrass no
+        compila contra 0.57.2. Este daemon lee el touchscreen por evdev (grupo input)
+        y al soltar 3 dedos tras un arrastre horizontal despacha el workspace.
+
+        No hace grab: la app tambien recibe el toque. Los swipes que empiezan en el
+        borde se ignoran porque esos ya los maneja Hyprland (workspace_swipe_touch).
+        Si no hay touchscreen (INPUT_PROP_DIRECT + ABS_MT_POSITION_X/Y) no hace nada.
+        """
+
+        import glob
+        import os
+        import select
+        import subprocess
+        import sys
+        import time
+
+        import evdev
+        from evdev import ecodes
+
+        FINGERS = 3
+        MAX_DURATION = 1.5          # s; un arrastre mas lento no cuenta
+        MIN_DISTANCE = 0.10         # fraccion del ancho de la pantalla
+        HORIZONTAL_BIAS = 1.2       # |dx| tiene que superar esto a |dy|
+        EDGE_MARGIN = 0.015         # ignora dedos cerca del borde (swipe nativo)
+        SCAN_INTERVAL = 5.0         # s entre rescans de /dev/input (hotplug)
+
+        NEXT = "e+1"                # arrastrar hacia la izquierda
+        PREV = "e-1"
+
+        DEBUG = "--debug" in sys.argv
+
+
+        def log(message):
+            if DEBUG:
+                print(message, file=sys.stderr, flush=True)
+
+
+        class Detector:
+            """Parser de protocolo B (slots) que devuelve NEXT/PREV/None por frame."""
+
+            def __init__(self, xmax, ymax):
+                self.xmax = max(xmax, 1)
+                self.ymax = max(ymax, 1)
+                self.slot = 0
+                self.slots = {}
+                self.gesture = None
+
+            def _slot(self, index):
+                return self.slots.setdefault(index, {"x": None, "y": None, "on": False})
+
+            def feed(self, etype, code, value, now):
+                if etype == ecodes.EV_ABS:
+                    s = self._slot(self.slot)
+                    if code == ecodes.ABS_MT_SLOT:
+                        self.slot = value
+                    elif code == ecodes.ABS_MT_TRACKING_ID:
+                        if value == -1:
+                            s["on"] = False
+                            s["x"] = s["y"] = None
+                        else:
+                            s["on"] = True
+                    elif code == ecodes.ABS_MT_POSITION_X:
+                        s["x"] = value
+                    elif code == ecodes.ABS_MT_POSITION_Y:
+                        s["y"] = value
+                elif etype == ecodes.EV_SYN and code == ecodes.SYN_REPORT:
+                    return self._frame(now)
+                return None
+
+            def _frame(self, now):
+                points = [
+                    (s["x"], s["y"])
+                    for s in self.slots.values()
+                    if s["on"] and s["x"] is not None and s["y"] is not None
+                ]
+                if self.gesture is None:
+                    if len(points) >= FINGERS:
+                        xs = [p[0] / self.xmax for p in points]
+                        ys = [p[1] / self.ymax for p in points]
+                        self.gesture = {
+                            "t0": now,
+                            "x0": sum(xs) / len(xs),
+                            "y0": sum(ys) / len(ys),
+                            "x1": None,
+                            "y1": None,
+                            "edges": xs,
+                        }
+                    return None
+
+                g = self.gesture
+                if len(points) >= FINGERS:
+                    xs = [p[0] / self.xmax for p in points]
+                    ys = [p[1] / self.ymax for p in points]
+                    g["x1"] = sum(xs) / len(xs)
+                    g["y1"] = sum(ys) / len(ys)
+                    return None
+
+                self.gesture = None
+                return self._decide(g, now)
+
+            def _decide(self, g, now):
+                if g["x1"] is None or now - g["t0"] > MAX_DURATION:
+                    return None
+                dx = g["x1"] - g["x0"]
+                dy = g["y1"] - g["y0"]
+                if abs(dx) < MIN_DISTANCE or abs(dx) < HORIZONTAL_BIAS * abs(dy):
+                    return None
+                if any(x < EDGE_MARGIN or x > 1 - EDGE_MARGIN for x in g["edges"]):
+                    return None
+                return NEXT if dx < 0 else PREV
+
+
+        def is_touchscreen(dev):
+            caps = dev.capabilities(absinfo=False).get(ecodes.EV_ABS, [])
+            return (
+                ecodes.INPUT_PROP_DIRECT in dev.input_props()
+                and ecodes.ABS_MT_POSITION_X in caps
+                and ecodes.ABS_MT_POSITION_Y in caps
+            )
+
+
+        def sysfs_direct(path):
+            """Prefiltro por sysfs: INPUT_PROP_DIRECT (bit 1) sin abrir el device."""
+            node = os.path.basename(path)
+            try:
+                with open("/sys/class/input/%s/device/properties" % node) as f:
+                    return bool(int(f.read().strip(), 16) & 2)
+            except (OSError, ValueError):
+                return True  # sin sysfs: que lo decida evdev al abrirlo
+
+
+        def scan(devices):
+            """Abre touchscreens nuevos y cierra los que desaparecieron."""
+            found = {}
+            for path in glob.glob("/dev/input/event*"):
+                if path in devices:
+                    found[path] = devices[path]
+                    continue
+                if not sysfs_direct(path):
+                    continue
+                try:
+                    dev = evdev.InputDevice(path)
+                except OSError:
+                    continue
+                try:
+                    if not is_touchscreen(dev):
+                        dev.close()
+                        continue
+                    ax = dev.absinfo(ecodes.ABS_MT_POSITION_X)
+                    ay = dev.absinfo(ecodes.ABS_MT_POSITION_Y)
+                    log("touchscreen %s (%s) x=0..%d y=0..%d" % (path, dev.name, ax.max, ay.max))
+                    found[path] = (dev, Detector(ax.max, ay.max))
+                except OSError:
+                    dev.close()
+            for path, (dev, _) in devices.items():
+                if path not in found:
+                    dev.close()
+            return found
+
+
+        def locked():
+            for comm in glob.glob("/proc/[0-9]*/comm"):
+                try:
+                    with open(comm) as f:
+                        if f.read().strip() == "hyprlock":
+                            return True
+                except OSError:
+                    pass
+            return False
+
+
+        def hypr_signature():
+            sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+            if sig:
+                return sig
+            runtime = "/run/user/%d/hypr" % os.getuid()
+            try:
+                return max(
+                    os.listdir(runtime),
+                    key=lambda n: os.path.getmtime(os.path.join(runtime, n)),
+                )
+            except (OSError, ValueError):
+                return None
+
+
+        def switch(direction):
+            if locked():
+                return
+            env = os.environ.copy()
+            sig = hypr_signature()
+            if sig:
+                env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+            hyprctl = env.get("HYPRCTL", "hyprctl")
+            cmd = 'hl.dsp.focus({ workspace = "%s" })' % direction
+            try:
+                subprocess.run(
+                    [hyprctl, "dispatch", cmd],
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+
+        def frame(det, now, points):
+            for i, (x, y) in enumerate(points):
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_SLOT, i, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_TRACKING_ID, i + 1, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_POSITION_X, x, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_POSITION_Y, y, now)
+            return det.feed(ecodes.EV_SYN, ecodes.SYN_REPORT, 0, now)
+
+
+        def lift(det, now, slots):
+            for i in slots:
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_SLOT, i, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_TRACKING_ID, -1, now)
+            return det.feed(ecodes.EV_SYN, ecodes.SYN_REPORT, 0, now)
+
+
+        def self_test():
+            X, Y = 3408, 1872
+
+            def three(x, y=Y // 2):
+                return [(x - 100, y), (x, y + 40), (x + 100, y - 40)]
+
+            def swipe(start, end, steps=5, dt=0.05, y=Y // 2):
+                det = Detector(X, Y)
+                now = 100.0
+                frame(det, now, three(start, y))
+                for i in range(1, steps + 1):
+                    now += dt
+                    x = start + (end - start) * i // steps
+                    frame(det, now, three(x, y))
+                return lift(det, now + dt, (0, 1, 2))
+
+            checks = [
+                ("izquierda = siguiente", swipe(3000, 1200), NEXT),
+                ("derecha = anterior", swipe(400, 2200), PREV),
+                ("muy corto = nada", swipe(2000, 1900), None),
+                ("vertical = nada", swipe(1700, 1700, y=300), None),
+            ]
+
+            det = Detector(X, Y)
+            now = 100.0
+            points = three(1700)
+            for i, (x, y) in enumerate(points[:2]):
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_SLOT, i, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_TRACKING_ID, i + 1, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_POSITION_X, x, now)
+                det.feed(ecodes.EV_ABS, ecodes.ABS_MT_POSITION_Y, y, now)
+            det.feed(ecodes.EV_SYN, ecodes.SYN_REPORT, 0, now)
+            now += 0.05
+            frame(det, now, points)
+            now += 0.05
+            frame(det, now, points)
+            checks.append(("2 dedos = nada", lift(det, now + 0.05, (0, 1, 2)), None))
+
+            det = Detector(X, Y)
+            now = 100.0
+            frame(det, now, three(40))
+            now += 0.05
+            frame(det, now, three(40))
+            checks.append(("borde = lo maneja Hyprland", lift(det, now + 0.05, (0, 1, 2)), None))
+
+            det = Detector(X, Y)
+            now = 100.0
+            frame(det, now, three(3000))
+            now += 2.0
+            frame(det, now, three(1200))
+            checks.append(("demasiado lento = nada", lift(det, now + 0.05, (0, 1, 2)), None))
+
+            failed = 0
+            for name, got, want in checks:
+                ok = got == want
+                failed += not ok
+                print("%s %s: %r" % ("ok  " if ok else "FAIL", name, got))
+            return 1 if failed else 0
+
+
+        def main():
+            if "--self-test" in sys.argv:
+                return self_test()
+
+            devices = {}
+            last_scan = 0.0
+            while True:
+                now = time.monotonic()
+                if now - last_scan >= SCAN_INTERVAL:
+                    devices = scan(devices)
+                    last_scan = now
+                if not devices:
+                    time.sleep(SCAN_INTERVAL)
+                    last_scan = 0.0
+                    continue
+                try:
+                    ready, _, _ = select.select([d for d, _ in devices.values()], [], [], 1.0)
+                except (OSError, ValueError):
+                    for dev, _ in devices.values():
+                        dev.close()
+                    devices = {}
+                    continue
+                for dev, det in list(devices.values()):
+                    if dev not in ready:
+                        continue
+                    try:
+                        while True:
+                            event = dev.read_one()
+                            if event is None:
+                                break
+                            action = det.feed(event.type, event.code, event.value, time.monotonic())
+                            if action:
+                                log("gesto de 3 dedos -> %s" % action)
+                                switch(action)
+                    except OSError:
+                        dev.close()
+                        devices.pop(dev.path, None)
+            return 0
+
+
+        if __name__ == "__main__":
+            sys.exit(main())
       '';
     };
     "hypr/scripts/wallpaper-set.sh" = {
