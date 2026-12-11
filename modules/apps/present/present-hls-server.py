@@ -58,6 +58,27 @@ def main():
                 self.send_error(404)
                 return
 
+            # Playlist: se sirve reescrita. Con segmentos de 0.5s ffmpeg escribe
+            # "#EXT-X-TARGETDURATION:0", que es invalido (el spec pide el entero
+            # >= la duracion maxima); algunos receptores lo toleran y otros no.
+            # Se clampa a >=1 al vuelo en vez de parchear el archivo que ffmpeg
+            # reescribe cada segundo (carrera).
+            if path.endswith(".m3u8"):
+                with open(path, "rb") as fh:
+                    body = fh.read()
+                body = re.sub(rb"(#EXT-X-TARGETDURATION:)0\b", rb"\g<1>1", body)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
+
             size = os.path.getsize(path)
             start, end, code = 0, size - 1, 200
             match = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
@@ -74,8 +95,7 @@ def main():
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(length))
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Cache-Control",
-                             "no-store" if path.endswith(".m3u8") else "max-age=10")
+            self.send_header("Cache-Control", "max-age=10")
             if code == 206:
                 self.send_header("Content-Range",
                                  "bytes %d-%d/%d" % (start, end, size))

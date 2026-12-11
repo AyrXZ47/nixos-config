@@ -104,6 +104,7 @@ debajo; el árbol de decisión es:
 | `present hdmi` / `present extend` | `monitor-mirror.sh` | ~0 | hay cable |
 | `present cast [tv]` | escritorio completo a un Chromecast (HLS 1080p30 + audio) | ~2 s | TV ONN, Chromecast del aula |
 | `present miracast` | GNOME Network Displays con log y preflight | ~0,2–0,3 s | la TV soporta Smart View/Miracast |
+| `present miracast --check` | busca sinks Miracast 15 s y sale (0 = TV no está en mirroring) | — | en el aula, antes de presentar |
 | `present stop` | corta SOLO lo que arrancó `present` | — | al terminar |
 | `present status` | qué corre, qué segmento se escribe, qué reproduce la TV | — | ¿funciona? |
 | `present diag` | junta evidencia en `~/.local/state/present/diag/*.tar.gz` | — | algo falla |
@@ -161,12 +162,23 @@ detecta y reinicia la app receptora (`quit_app` + `start_app`) antes de
 reenviar el `LOAD`; reenviar el `LOAD` solo no alcanza.
 
 **Verificado end-to-end en el ONN `TV de Sala`**: `present cast` termina con
-`exit 0` sin tocar la tele a mano, el receptor pide los segmentos (11+ en los
-primeros segundos), `present status` reporta `TV: PLAYING` y `present stop`
-deja cero procesos y cero puertos. También: el servidor responde `206 Partial
-Content` con `Accept-Ranges`, MIME correcto y `Cache-Control: no-store`, y
-`ffprobe http://127.0.0.1:7236/playlist.m3u8` lee `h264 1920x1080 + aac`.
-Falta la pasada de 30 min y la prueba en el aula / M8.
+`exit 0` **en 12,9 s** sin tocar la tele a mano (incluye despertar el
+receptor), el receptor pide los segmentos, `present status` reporta
+`TV: PLAYING` y `present stop` deja cero procesos y cero puertos. También: el
+servidor responde `206 Partial Content` con `Accept-Ranges`, MIME correcto y
+`Cache-Control: no-store`; `ffprobe` lee `h264 1920x1080 + aac`; y el audio
+del monitor se captura de verdad (`volumedetect` del segmento: -47 dB en
+silencio, **-28,5 dB con un tono de 880 Hz sonando**).
+
+**Por qué no se baja de ~1,5–2 s con HLS** (medido, no supuesto): con
+segmentos de 0,5 s el lag de fetch fue 0,57 s contra 0,47 s con 1 s. El
+receptor bufferea por *tiempo*, no por cantidad de segmentos, así que acortar
+el segmento no baja la latencia y solo duplica los requests. HLS tiene un piso
+de buffer que no controlamos; por eso el camino de <300 ms es Miracast, y el
+`--check` de arriba sirve para saber en 15 s si la TV del aula lo va a aceptar.
+
+Falta la pasada de 30 min y la prueba en el aula / M8 (es lo único que no se
+puede hacer desde acá: no hay sink Miracast en casa).
 
 - **Miracast** (`modules/apps/miracast.nix`) — GNOME Network Displays, lo mismo
   que "Windows+K": pide el screencast al portal y lo manda por Wi-Fi Direct.

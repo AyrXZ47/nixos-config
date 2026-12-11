@@ -39,6 +39,24 @@ def wait_playback(mc, seconds):
     return state
 
 
+def wake(cast):
+    """Reinicia la app receptora: es lo único que despierta a un Android TV."""
+    try:
+        cast.quit_app()
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(2)
+    try:
+        cast.start_app(MEDIA_RECEIVER)
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(3)
+    try:
+        cast.wait(timeout=8)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main():
     if len(sys.argv) < 3:
         emit(ok=False, error="uso: present-cast.py {play|stop|status} <ip> [url]")
@@ -62,24 +80,19 @@ def main():
         mc = cast.media_controller
 
         if action == "play":
+            # Si no hay app receptora viva, el equipo está dormido: reiniciarla
+            # ANTES del LOAD ahorra los 5s de espera del camino lento.
+            if cast.status.app_id != MEDIA_RECEIVER:
+                wake(cast)
+                mc = cast.media_controller
             mc.play_media(url, CONTENT_TYPE, stream_type="LIVE")
-            state = wait_playback(mc, 5)
+            state = wait_playback(mc, 6)
             if state not in ("PLAYING", "BUFFERING"):
                 # Un receptor de Android TV se duerme y deja de aceptar media
                 # aunque siga respondiendo al canal de control (el ONN lo hace
                 # a los pocos minutos). Reiniciar la app receptora lo despierta;
                 # reenviar el LOAD a secas no alcanza.
-                try:
-                    cast.quit_app()
-                except Exception:  # noqa: BLE001
-                    pass
-                time.sleep(2)
-                try:
-                    cast.start_app(MEDIA_RECEIVER)
-                except Exception:  # noqa: BLE001
-                    pass
-                time.sleep(3)
-                cast.wait(timeout=8)
+                wake(cast)
                 mc = cast.media_controller
                 mc.play_media(url, CONTENT_TYPE, stream_type="LIVE")
                 state = wait_playback(mc, 10)

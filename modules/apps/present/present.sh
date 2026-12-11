@@ -6,7 +6,9 @@
 #   present hdmi           espeja a la salida externa (monitor-mirror.sh)
 #   present extend         extiende (des-espeja)
 #   present miracast       GNOME Network Displays con log y preflight
+#   present miracast --check  busca sinks Miracast 15s y sale
 #   present cast [nombre]  escritorio completo a un Chromecast por HLS con audio
+#                          (PRESENT_SEG=0.5 probado: no mejora latencia)
 #   present stop           corta TODO lo que arrancó present (no toca apps)
 #   present status         qué está corriendo y qué está reproduciendo la TV
 #   present diag           junta evidencia en un tar.gz
@@ -19,6 +21,12 @@ set -euo pipefail
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/present"
 RT="${XDG_RUNTIME_DIR:-/tmp}/present-hls"
 PORT="${PRESENT_PORT:-7236}"
+# Segmento HLS en segundos. Medido en el ONN: 0.5s NO baja la latencia (el
+# receptor bufferea por tiempo, no por cantidad: lag 0.57s vs 0.47s con 1s) y
+# duplica los requests, asi que 1s es el default. PRESENT_SEG=0.5 queda para
+# probar en otro receptor; el server clampa TARGETDURATION a 1 por si acaso.
+SEG="${PRESENT_SEG:-1}"
+GOP=$(awk -v s="$SEG" 'BEGIN{printf "%d", s*30}')
 HLS_SERVER="@hlsServer@"
 CAST_CLIENT="@castClient@"
 
@@ -103,8 +111,8 @@ chain_start() {
     kill_one ff; kill_one wf
     local enc=()
     case "$conf" in
-      vaapi*) enc=(-c h264_vaapi -p g=30) ;;
-      x264*) enc=(-c libx264 -p preset=ultrafast -p tune=zerolatency -p g=30) ;;
+      vaapi*) enc=(-c h264_vaapi -p g="$GOP") ;;
+      x264*) enc=(-c libx264 -p preset=ultrafast -p tune=zerolatency -p g="$GOP") ;;
     esac
     local use_aud=()
     case "$conf" in
@@ -112,7 +120,7 @@ chain_start() {
     esac
 
     ffmpeg -hide_banner -loglevel warning -f mpegts -i "$RT/video.ts" -c copy \
-      -f hls -hls_time 1 -hls_list_size 6 -hls_delete_threshold 12 \
+      -f hls -hls_time "$SEG" -hls_list_size 8 -hls_delete_threshold 16 \
       -hls_flags delete_segments+omit_endlist+independent_segments+temp_file \
       -hls_segment_filename "$RT/hls/seg%05d.ts" "$RT/hls/playlist.m3u8" \
       >>"$STATE/ff.log" 2>&1 &
@@ -268,8 +276,38 @@ cmd_extend() {
   "$s" extended
 }
 
+cmd_miracast_check() {
+  mkdir -p "$STATE"
+  local bin log pid p2p p2ps mice found
+  bin=$(command -v gnome-network-displays) || err "falta gnome-network-displays"
+  p2p=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi-p2p"{print $1}' | head -1)
+  log="$STATE/miracast-check.log"
+  : >"$log"
+  G_MESSAGES_DEBUG=all GST_DEBUG=1 "$bin" >"$log" 2>&1 &
+  pid=$!
+  sleep 15
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  p2ps=$(grep -c 'WFDP2PProvider: Found a new sink' "$log" 2>/dev/null || true)
+  mice=$(grep -c 'NdWFDMiceProvider: Creating sink' "$log" 2>/dev/null || true)
+  printf 'Wi-Fi P2P : %s\n' "${p2p:-NO DISPONIBLE}"
+  printf 'WFD P2P   : %s sink(s)\n' "${p2ps:-0}"
+  printf 'WFD MICE  : %s sink(s)\n' "${mice:-0}"
+  grep -E 'WFDP2PProvider: Found a new sink|NdWFDMiceProvider: Creating sink' "$log" 2>/dev/null |
+    sed 's/.*Gnd-DEBUG: [0-9:.]* //' || true
+  found=$(( ${p2ps:-0} + ${mice:-0} ))
+  if [ "$found" -eq 0 ]; then
+    msg "Miracast: 0 sinks. Poné la TV en Screen Mirroring / Smart View (y misma red)." 9000
+    echo "present: 0 sinks Miracast (log: $log)"
+    return 1
+  fi
+  msg "Miracast: $found sink(s) encontrados" 6000
+  return 0
+}
+
 cmd_miracast() {
   mkdir -p "$STATE"
+  if [ "${1:-}" = "--check" ]; then cmd_miracast_check; return; fi
   local p2p mice
   p2p=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi-p2p"{print $1}' | head -1)
   [ -n "$p2p" ] || err "este equipo no expone Wi-Fi P2P (falta driver/NetworkManager P2P)"
@@ -358,7 +396,7 @@ case "${1:-menu}" in
   auto) cmd_auto ;;
   hdmi|mirror) cmd_hdmi ;;
   extend) cmd_extend ;;
-  miracast) cmd_miracast ;;
+  miracast) shift || true; cmd_miracast "${1:-}" ;;
   cast) shift || true; [ $# -gt 0 ] && PRESENT_SINK="$*"; cmd_cast ;;
   stop) cmd_stop ;;
   status) cmd_status ;;
@@ -373,7 +411,9 @@ present: un solo comando para presentar desde NixOS en cualquier pantalla.
   present hdmi           espeja a la salida externa (monitor-mirror.sh)
   present extend         extiende (des-espeja)
   present miracast       GNOME Network Displays con log y preflight
+  present miracast --check  busca sinks Miracast 15s y sale (0 sinks = TV apagada)
   present cast [nombre]  escritorio completo a un Chromecast por HLS con audio
+                         (PRESENT_SEG=0.5 probado: no baja la latencia)
   present stop           corta TODO lo que arrancó present (no toca apps)
   present status         qué está corriendo y qué está reproduciendo la TV
   present diag           junta evidencia en un tar.gz
