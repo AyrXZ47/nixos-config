@@ -5,7 +5,8 @@
 #
 # Va en home (no en el sistema) porque captura la pantalla de la sesión
 # Wayland y lanza procesos del usuario. El único pedazo de sistema es el
-# puerto 8138 en el firewall: vive en modules/apps/desktop.nix.
+# puerto 7236 en el firewall (el mismo del RTSP de WFD): vive en
+# modules/apps/desktop.nix.
 { pkgs, ... }:
 
 let

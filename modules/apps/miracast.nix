@@ -10,7 +10,7 @@
   # Su backend de Chromecast está roto y no se usa: manda Matroska por un
   # puerto efímero, el receptor contesta LOAD_CANCELLED y el firewall ni
   # siquiera abriría ese puerto. Para Chromecast está `present cast` (HLS en
-  # 8138). Evidencia y decisión: README, "Presentar en clase".
+  # 7236). Evidencia y decisión: README, "Presentar en clase".
   #
   # dnsmasq: GND lo invoca por NOMBRE para servir DHCP en la interfaz
   # p2p-dev-wlpXsY una vez armado el grupo Wi-Fi. Sin el en PATH la TV nunca

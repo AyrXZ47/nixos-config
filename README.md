@@ -120,7 +120,7 @@ lista el Chromecast, "conecta" y muere en silencio: `Sharing initialized` →
 (`present diag` los inspecciona: `multisocketsink`, `vah264enc`, `x264enc`,
 `matroskamux`, `pipewiresrc` todos `ok`), así que agregar plugins no arregla
 nada. `present cast` evita las dos cosas: **HLS** (`application/vnd.apple.mpegurl`,
-lo que el receptor sí reproduce) en el **puerto fijo 8138** (abierto en
+lo que el receptor sí reproduce) en el **puerto fijo 7236** (ya abierto en
 `modules/apps/desktop.nix`), y `LOAD` con `streamType: LIVE`.
 
 **La cadena de `present cast`** (todo en un núcleo al ~8%, no en `ffmpeg` de
@@ -129,7 +129,7 @@ CPU):
 ```
 wf-recorder -c h264_vaapi -p g=30 -r 30 -D -a <monitor>   # captura + encode GPU
    → FIFO MPEG-TS → ffmpeg -c copy → HLS 1s (playlist + segmentos)
-   → HTTP :8138 (Range, HTTP/1.1, no-store en la playlist) → Chromecast
+   → HTTP :7236 (Range, HTTP/1.1, no-store en la playlist) → Chromecast
 ```
 
 Tres detalles que eran la causa de los "minutos de latencia" del HLS viejo:
@@ -141,19 +141,32 @@ cada segmento tenga exactamente un keyframe; y `wf-recorder` usa
 "Select what to share"**. El audio va del monitor del sink por defecto
 (`wpctl inspect @DEFAULT_AUDIO_SINK@` → `<sink>.monitor`).
 
-**Honestidad sobre el ONN de casa**: con el receptor despierto, el manifiesto
-se pide pero no los segmentos; al rato el ONN dejó de aceptar cualquier
-media, incluido un MP4 plano y el HLS público de Apple (`state: IDLE`), así
-que la prueba end-to-end en ese equipo quedó inconclusa (pantalla dormida o
-receptor colgado). Lo verificado está en el párrafo siguiente. En el aula el
-camino HLS ya se había visto funcionar contra el Chromecast real.
+**Tres trampas más, encontradas midiendo contra el ONN** (no estaban en el
+diagnóstico original y las tres hacían que el receptor pidiera el manifiesto y
+se quedara en `IDLE`):
 
-**Lo verificado (no la promesa):** `present cast` levanta la cadena, genera
-segmentos HLS de 1080p30 + AAC, el servidor responde `206 Partial Content`
-con `Accept-Ranges`, `Content-Type` correcto y `Cache-Control: no-store`, y
-`ffprobe http://127.0.0.1:8138/playlist.m3u8` lee `h264 1920x1080 + aac`
-sobre HTTP; el receptor ACKea el `LOAD` (`{"ok": true}`) y `present stop` deja
-cero procesos y cero puertos. Falta la prueba de 30 min en el aula.
+1. **El puerto tiene que estar abierto por el firewall.** En 8138 (sin regla)
+   el televisor no manda ni un byte; en 7236 (abierto) pide el manifiesto al
+   instante. GND sufre lo mismo porque usa un puerto efímero por sesión.
+2. **La playlist se escribe con `+temp_file`.** Sin eso ffmpeg la trunca y
+   reescribe en el lugar y el receptor alcanza a leer un manifiesto incompleto;
+   lee la playlist, no ve segmentos y abandona.
+3. **Ventana HLS de 6 segmentos (`hls_list_size 6`), no 3.** Con 3 el receptor
+   se queda sin margen y corta al primer segmento; con 6 reproduce continuo.
+
+Además, un receptor de Android TV se duerme a los pocos minutos y deja de
+aceptar media aunque siga contestando el canal de control (el ONN lo hace, y
+el HLS público de Apple también falla en ese estado). `present cast` lo
+detecta y reinicia la app receptora (`quit_app` + `start_app`) antes de
+reenviar el `LOAD`; reenviar el `LOAD` solo no alcanza.
+
+**Verificado end-to-end en el ONN `TV de Sala`**: `present cast` termina con
+`exit 0` sin tocar la tele a mano, el receptor pide los segmentos (11+ en los
+primeros segundos), `present status` reporta `TV: PLAYING` y `present stop`
+deja cero procesos y cero puertos. También: el servidor responde `206 Partial
+Content` con `Accept-Ranges`, MIME correcto y `Cache-Control: no-store`, y
+`ffprobe http://127.0.0.1:7236/playlist.m3u8` lee `h264 1920x1080 + aac`.
+Falta la pasada de 30 min y la prueba en el aula / M8.
 
 - **Miracast** (`modules/apps/miracast.nix`) — GNOME Network Displays, lo mismo
   que "Windows+K": pide el screencast al portal y lo manda por Wi-Fi Direct.
@@ -513,7 +526,7 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   LAN sin Tailscale, `opencode pair --remote --yes`.
 - `present [hdmi|cast|miracast|stop|status|diag]` — presentar la pantalla sin
   pelearse con el protocolo. `present` abre un menú; `present cast` manda el
-  escritorio a un Chromecast por HLS 1080p30 con audio (puerto 8138, ~2 s);
+  escritorio a un Chromecast por HLS 1080p30 con audio (puerto 7236, ~2 s);
   `present miracast` lanza GND con log y preflight; `present hdmi` espeja con
   `monitor-mirror.sh`; `present diag` junta evidencia. Detalle y límites en
   "Presentar en clase". Atajo: `SUPER ALT P`.

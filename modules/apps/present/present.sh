@@ -13,12 +13,12 @@
 #
 # Por qué HLS y no GND para Chromecast: GND manda Matroska por un puerto
 # efímero; los receptores cancelan el LOAD (evidencia en el README) y además
-# el firewall no abre ese puerto. HLS en un puerto fijo (8138) sí funciona.
+# el firewall no abre ese puerto. HLS en un puerto fijo (7236) sí funciona.
 set -euo pipefail
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/present"
 RT="${XDG_RUNTIME_DIR:-/tmp}/present-hls"
-PORT=8138
+PORT="${PRESENT_PORT:-7236}"
 HLS_SERVER="@hlsServer@"
 CAST_CLIENT="@castClient@"
 
@@ -86,6 +86,7 @@ chain_start() {
   rm -rf "${RT:?}/hls"; mkdir -p "$RT/hls"
   rm -f "$RT/video.ts"; mkfifo "$RT/video.ts"
 
+  printf '%s' "$PORT" >"$STATE/port"
   if ! alive http; then
     python3 "$HLS_SERVER" "$RT/hls" "$PORT" >>"$STATE/http.log" 2>&1 &
     echo $! >"$STATE/http.pid"
@@ -111,8 +112,8 @@ chain_start() {
     esac
 
     ffmpeg -hide_banner -loglevel warning -f mpegts -i "$RT/video.ts" -c copy \
-      -f hls -hls_time 1 -hls_list_size 3 \
-      -hls_flags delete_segments+omit_endlist+independent_segments \
+      -f hls -hls_time 1 -hls_list_size 6 -hls_delete_threshold 12 \
+      -hls_flags delete_segments+omit_endlist+independent_segments+temp_file \
       -hls_segment_filename "$RT/hls/seg%05d.ts" "$RT/hls/playlist.m3u8" \
       >>"$STATE/ff.log" 2>&1 &
     echo $! >"$STATE/ff.pid"
@@ -172,7 +173,7 @@ cmd_cast() {
   if cast_play "$ip"; then
     msg "present: transmitiendo a $name (2s de latencia)" 4000
   else
-    msg "present: $name aceptó el pedido pero no arrancó. Dejá la TV encendida y en la misma red; reintento cada 10s." 8000
+    msg "present: $name aceptó el pedido pero no arrancó. Dejá la TV encendida y en la misma red; reintento cada 10s. Si el puerto $PORT no está abierto (nixos-rebuild), la TV no puede pedir el video." 9000
     return 1
   fi
 }
@@ -228,18 +229,19 @@ cmd_stop() {
     python3 "$CAST_CLIENT" stop "$ip" >/dev/null 2>&1 || true
   fi
   rm -rf "$RT"
-  rm -f "$STATE/sink_ip" "$STATE/sink_name"
+  rm -f "$STATE/sink_ip" "$STATE/sink_name" "$STATE/port"
   msg "present: cortado" 2500
 }
 
 cmd_status() {
-  local ip name segs st lastseg mt
+  local ip name segs st lastseg mt port
   ip=$(cat "$STATE/sink_ip" 2>/dev/null || true)
   name=$(cat "$STATE/sink_name" 2>/dev/null || true)
+  port=$(cat "$STATE/port" 2>/dev/null || echo "$PORT")
   printf 'receptor : %s\n' "${name:-—}${ip:+ ($ip)}"
   printf 'captura  : %s\n' "$(alive wf && echo 'wf-recorder ok' || echo 'detenida')"
   printf 'encoder  : %s\n' "$(alive ff && echo 'ffmpeg ok' || echo 'detenido')"
-  printf 'servidor : %s\n' "$(alive http && echo "HTTP :$PORT ok" || echo 'detenido')"
+  printf 'servidor : %s\n' "$(alive http && echo "HTTP :$port ok" || echo 'detenido')"
   segs=$(find "$RT/hls" -name 'seg*.ts' 2>/dev/null | wc -l || true)
   if [ "${segs:-0}" -gt 0 ]; then
     lastseg=$(find "$RT/hls" -name 'seg*.ts' 2>/dev/null | sort | tail -1 || true)

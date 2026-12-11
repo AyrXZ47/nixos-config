@@ -19,10 +19,24 @@ import time
 
 import pychromecast
 
+CONTENT_TYPE = "application/vnd.apple.mpegurl"
+MEDIA_RECEIVER = "CC1AD845"  # Default Media Receiver
+
 
 def emit(**kw):
     print(json.dumps(kw))
     sys.stdout.flush()
+
+
+def wait_playback(mc, seconds):
+    state = "UNKNOWN"
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        state = mc.status.player_state
+        if state in ("PLAYING", "BUFFERING"):
+            break
+        time.sleep(0.5)
+    return state
 
 
 def main():
@@ -48,25 +62,42 @@ def main():
         mc = cast.media_controller
 
         if action == "play":
-            mc.play_media(url, "application/vnd.apple.mpegurl", stream_type="LIVE")
-            # El receptor primero ACKea el LOAD y después arranca (o no). Sin
-            # esperar el playerState no hay forma de distinguir "pedido" de
-            # "reproduciendo", que es justo el fallo silencioso del que nos
-            # quejamos. 8s alcanza para un receptor sano.
-            state = "UNKNOWN"
-            deadline = time.time() + 8
-            while time.time() < deadline:
-                state = mc.status.player_state
-                if state in ("PLAYING", "BUFFERING"):
-                    break
-                time.sleep(0.5)
+            mc.play_media(url, CONTENT_TYPE, stream_type="LIVE")
+            state = wait_playback(mc, 5)
+            if state not in ("PLAYING", "BUFFERING"):
+                # Un receptor de Android TV se duerme y deja de aceptar media
+                # aunque siga respondiendo al canal de control (el ONN lo hace
+                # a los pocos minutos). Reiniciar la app receptora lo despierta;
+                # reenviar el LOAD a secas no alcanza.
+                try:
+                    cast.quit_app()
+                except Exception:  # noqa: BLE001
+                    pass
+                time.sleep(2)
+                try:
+                    cast.start_app(MEDIA_RECEIVER)
+                except Exception:  # noqa: BLE001
+                    pass
+                time.sleep(3)
+                cast.wait(timeout=8)
+                mc = cast.media_controller
+                mc.play_media(url, CONTENT_TYPE, stream_type="LIVE")
+                state = wait_playback(mc, 10)
             emit(ok=state in ("PLAYING", "BUFFERING", "LOADING"),
                  name=cast.name, state=state, idle=mc.status.idle_reason)
         elif action == "stop":
             mc.stop()
             emit(ok=True, name=cast.name)
         elif action == "status":
-            emit(ok=True, name=cast.name, state=mc.status.player_state,
+            # El media status llega por push; al conectar todavía no está.
+            state = "UNKNOWN"
+            deadline = time.time() + 4
+            while time.time() < deadline:
+                state = mc.status.player_state
+                if state != "UNKNOWN":
+                    break
+                time.sleep(0.5)
+            emit(ok=True, name=cast.name, state=state,
                  idle=mc.status.idle_reason, content=mc.status.content_id)
         else:
             emit(ok=False, error=f"acción desconocida: {action}")
