@@ -1087,23 +1087,27 @@ in
       '';
     };
     # Gesto de 3 dedos en la PANTALLA TACTIL: posar 3 dedos y arrastrar en
-    # horizontal cambia de workspace. Hyprland 0.57 solo tiene swipe de un dedo
-    # desde el borde (gestures.workspace_swipe_touch) y hl.gesture es solo
-    # touchpad, asi que se lee el touchscreen por evdev. No hace grab (la app
-    # tambien recibe el toque) y se autodescubre por INPUT_PROP_DIRECT: en
-    # hosts sin touchscreen el servicio queda inerte. --debug lo cuenta por
-    # stderr; --self-test es el check runnable de la logica.
+    # vertical (o horizontal) cambia de workspace segun el eje dominante.
+    # Hyprland 0.57 solo tiene swipe de un dedo desde el borde
+    # (gestures.workspace_swipe_touch) y hl.gesture es solo touchpad, asi que se
+    # lee el touchscreen por evdev. No hace grab (la app tambien recibe el
+    # toque), la accion sale recien cuando se levantan todos los dedos y se
+    # autodescubre por INPUT_PROP_DIRECT: en hosts sin touchscreen el servicio
+    # queda inerte. --debug lo cuenta por stderr; --self-test es el check
+    # runnable de la logica.
     "hypr/scripts/touch-workspace-gestures.py" = {
       executable = true;
       text = ''
         #!${touchPython}/bin/python3
-        """3 dedos en la pantalla tactil: arrastrar en horizontal = cambiar workspace.
+        """3 dedos en la pantalla tactil: arrastrar en vertical u horizontal = workspace.
 
         Hyprland 0.57 solo cambia de workspace con UN dedo desde el borde
         (gestures.workspace_swipe_touch). El sistema `hl.gesture` es solo touchpad
         (libinput manda pointer-gestures, que un touchscreen no emite), y hyprgrass no
         compila contra 0.57.2. Este daemon lee el touchscreen por evdev (grupo input)
-        y al soltar 3 dedos tras un arrastre horizontal despacha el workspace.
+        y al levantar los 3 dedos despacha el workspace segun el eje dominante del
+        arrastre. Kitty ignora los toques multi-dedo, asi que el scroll de kitty con
+        UN dedo no se toca.
 
         No hace grab: la app tambien recibe el toque. Los swipes que empiezan en el
         borde se ignoran porque esos ya los maneja Hyprland (workspace_swipe_touch).
@@ -1198,6 +1202,12 @@ in
                     g["y1"] = sum(ys) / len(ys)
                     return None
 
+                # Espera a que se levanten TODOS los dedos: no se cambia de workspace
+                # con dedos todavia apoyados (eso dejaba al compositor a mitad de un
+                # toque). Si quedan 1-2 dedos, no se decide todavia.
+                if len(points) > 0:
+                    return None
+
                 self.gesture = None
                 return self._decide(g, now)
 
@@ -1206,11 +1216,16 @@ in
                     return None
                 dx = g["x1"] - g["x0"]
                 dy = g["y1"] - g["y0"]
-                if abs(dx) < MIN_DISTANCE or abs(dx) < HORIZONTAL_BIAS * abs(dy):
-                    return None
+                # Un dedo que cae en el borde dispara el swipe nativo de Hyprland, que
+                # consume el toque: ese gesto no es nuestro (evita doble cambio).
                 if any(x < EDGE_MARGIN or x > 1 - EDGE_MARGIN for x in g["edges"]):
                     return None
-                return NEXT if dx < 0 else PREV
+                # Eje dominante: vertical (el habitual del user) u horizontal.
+                if abs(dx) >= MIN_DISTANCE and abs(dx) >= HORIZONTAL_BIAS * abs(dy):
+                    return NEXT if dx < 0 else PREV
+                if abs(dy) >= MIN_DISTANCE and abs(dy) >= HORIZONTAL_BIAS * abs(dx):
+                    return NEXT if dy < 0 else PREV
+                return None
 
 
         def is_touchscreen(dev):
@@ -1326,25 +1341,44 @@ in
         def self_test():
             X, Y = 3408, 1872
 
-            def three(x, y=Y // 2):
+            def three(x, y=X // 2):
                 return [(x - 100, y), (x, y + 40), (x + 100, y - 40)]
 
-            def swipe(start, end, steps=5, dt=0.05, y=Y // 2):
+            def three_y(cx, y):
+                return [(cx - 100, y), (cx, y + 40), (cx + 100, y - 40)]
+
+            def swipe(start, end, steps=5, dt=0.05, fixed=Y // 2, vertical=False):
                 det = Detector(X, Y)
                 now = 100.0
-                frame(det, now, three(start, y))
+                pts = three_y(fixed, start) if vertical else three(start, fixed)
+                frame(det, now, pts)
                 for i in range(1, steps + 1):
                     now += dt
-                    x = start + (end - start) * i // steps
-                    frame(det, now, three(x, y))
+                    pos = start + (end - start) * i // steps
+                    pts = three_y(fixed, pos) if vertical else three(pos, fixed)
+                    frame(det, now, pts)
                 return lift(det, now + dt, (0, 1, 2))
 
             checks = [
+                ("subir = siguiente", swipe(1600, 300, fixed=1700, vertical=True), NEXT),
+                ("bajar = anterior", swipe(300, 1600, fixed=1700, vertical=True), PREV),
                 ("izquierda = siguiente", swipe(3000, 1200), NEXT),
                 ("derecha = anterior", swipe(400, 2200), PREV),
-                ("muy corto = nada", swipe(2000, 1900), None),
-                ("vertical = nada", swipe(1700, 1700, y=300), None),
+                ("corto = nada", swipe(2000, 1900), None),
+                ("vertical corto = nada", swipe(900, 988, fixed=1700, vertical=True), None),
             ]
+
+            # Levantar UN dedo no decide: la accion sale cuando se levanta el ultimo.
+            det = Detector(X, Y)
+            now = 100.0
+            frame(det, now, three_y(1700, 1600))
+            now += 0.05
+            frame(det, now, three_y(1700, 400))
+            now += 0.05
+            early = lift(det, now, (0,))
+            checks.append(("un dedo abajo = espera", early, None))
+            late = lift(det, now + 0.05, (1, 2))
+            checks.append(("ultimo dedo decide", late, NEXT))
 
             det = Detector(X, Y)
             now = 100.0
