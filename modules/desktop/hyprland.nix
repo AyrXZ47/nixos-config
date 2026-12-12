@@ -75,6 +75,12 @@ in
           widgetStyle=Breeze
           [General]
           colorScheme=BreezeDark
+          # "Abrir terminal" de Dolphin (Shift+F4 / menu contextual) lanza el
+          # terminal via KIO (KTerminalLauncherJob). Sin esta clave busca
+          # konsole y, sin el paquete, falla con "No terminal emulator found".
+          # El panel EMBEBIDO (F4) NO usa esto: embebe el KPart de Konsole y sin
+          # konsole instalado solo muestra su aviso; no lo usamos.
+          TerminalApplication=kitty
         '';
       };
       home.sessionVariables = {
