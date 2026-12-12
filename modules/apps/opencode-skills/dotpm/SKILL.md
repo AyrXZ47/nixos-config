@@ -25,7 +25,7 @@ repo; nunca dejes una tarea abierta si el commit ya la cerró.
 
 ## Reglas duras
 
-1. Un solo backlog: el vault `~/Datahaven/Notes/Projects`. No `TODO.md` en repos.
+1. Un solo backlog: el vault `~/Cyberdeck/Relic/Projects`. No `TODO.md` en repos.
 2. Todo lo de código va al proyecto `💻 Dev`, salvo que exista un proyecto
    dedicado (ej. `🚀 DST` para la tesis); materias/clientes/áreas ya tienen su
    proyecto.

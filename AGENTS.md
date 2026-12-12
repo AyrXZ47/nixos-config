@@ -25,7 +25,7 @@ nix flake update                             # bump inputs (home-manager follows
 ```
 
 En el ritual también se actualizan Obsidian y todos sus plugins (ver
-`~/Datahaven/Notes/PC & AI/Nix.md`): la app por `nix flake update`, los plugins desde
+`~/Cyberdeck/Relic/PC & AI/Nix.md`): la app por `nix flake update`, los plugins desde
 Settings > Community plugins, con Obsidian cerrado.
 
 No tests, no CI, no formatter/linter config. `nix flake check` is the only verification; run it after any change.

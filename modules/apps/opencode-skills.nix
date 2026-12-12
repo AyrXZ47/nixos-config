@@ -99,16 +99,16 @@ let
     - CSV/texto: `read` directo.
     - Web: usá la búsqueda y el fetch nativos (`web_search`/`web_fetch`); en
       OpenCode es el MCP `duckduckgo`. Citá fuentes.
-    - Memoria: el vault `~/Datahaven/Notes` ES la memoria; no hay índice ni MCP
+    - Memoria: el vault `~/Cyberdeck/Relic` ES la memoria; no hay índice ni MCP
       que mantener. Mapa: `Projects/` (tablero dotpm), `PC & AI/` (infra y
       agentes), `Topics/<Categoría>/` (conocimiento), el resto por área de
-      vida. Para contexto pasado: `rg -l -i 'tema' ~/Datahaven/Notes --glob
+      vida. Para contexto pasado: `rg -l -i 'tema' ~/Cyberdeck/Relic --glob
       '*.md'` y leé solo lo que matchea. Procedimiento completo: skill
       `vault`. Verificá la nota contra el código antes de confiar en ella.
 
     ## Tablero de trabajo (dotpm)
 
-    El backlog vive en UN solo lugar: el vault, `~/Datahaven/Notes/Projects`.
+    El backlog vive en UN solo lugar: el vault, `~/Cyberdeck/Relic/Projects`.
     Todo proyecto y toda tarea son notas Markdown con frontmatter `pm-project`
     / `pm-task`, y el kanban/gantt los lee de ahí. **No hay `TODO.md` en los
     repos ni listas de pendientes por sesión.**

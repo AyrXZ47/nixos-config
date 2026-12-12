@@ -28,7 +28,7 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
-MUSIC = Path(os.environ.get("YTMUSIC_DIR", "~/Datahaven/Tracks")).expanduser()
+MUSIC = Path(os.environ.get("YTMUSIC_DIR", "~/Cyberdeck/Airwaves")).expanduser()
 CACHE = Path(os.environ.get("YTMUSIC_CACHE", "~/.cache/ytmusic")).expanduser()
 INDEX = CACHE / "index.json"
 META = CACHE / "ytmeta.json"

@@ -118,7 +118,7 @@ let
             workspaces = {
               {
                 name = "personal",
-                path = "~/Datahaven/Notes",
+                path = "~/Cyberdeck/Relic",
               },
             },
             wiki_link_func = function(opts)
