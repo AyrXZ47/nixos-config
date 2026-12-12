@@ -21,6 +21,7 @@
     ../../modules/hardware/mtp.nix
     ../../modules/hardware/sdr.nix
     ../../modules/apps/common-cli.nix
+    ../../modules/apps/syncthing.nix
     ../../modules/apps/desktop.nix
     ../../modules/apps/engineering.nix
     ../../modules/apps/media.nix

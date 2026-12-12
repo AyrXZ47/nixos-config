@@ -63,7 +63,7 @@ let
   '';
 in
 {
-  # syncthing por defecto en todos los hosts: arranca el daemon + Web UI en
+  # syncthing solo en pc y laptop: arranca el daemon + Web UI en
   # 127.0.0.1:8384. Corre como yovick (el user por defecto "syncthing" no tiene
   # permisos sobre /home/yovick) con config en /home/yovick/.config/syncthing.
   # dataDir es el estado/config (~/.config/syncthing), NO la carpeta sincronizada.
@@ -85,7 +85,7 @@ in
   networking.firewall.allowedUDPPorts = [ 22000 21027 ];
 
   # Fija la IP de tailnet de cada peer en la config de Syncthing al boot (y la
-  # deja como fallback dinamico). Se ejecuta en todos los hosts que importan
+  # deja como fallback dinamico). Se ejecuta en los hosts que importan
   # este modulo; en pc y laptop la tabla es la misma y el propio device ID se
   # salta solo. phone/tablet no son NixOS: alla la address se agrega a mano
   # (la IP de este host es 100.105.231.71).

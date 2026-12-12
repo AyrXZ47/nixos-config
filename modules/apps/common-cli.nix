@@ -1,7 +1,6 @@
-# Software común a los 4 hosts (pc, laptop, server, vm): shell/CLI, AI,
-# Syncthing, utilidades y diagnóstico. Lo gráfico vive en desktop.nix; las
-# suites pesadas, en engineering/media/dev.nix. Server lo importa solo: no
-# arrastra GUI ni suites.
+# Software común a pc y laptop: shell/CLI, AI, utilidades y diagnóstico. Lo
+# gráfico vive en desktop.nix; las suites pesadas, en engineering/media/dev.nix.
+# server y vm no importan esto desde que se les quitó Syncthing (2026-12-12).
 { config, pkgs, lib, ... }:
 
 let
@@ -10,7 +9,7 @@ let
   pdf2md = import ./pdf2md.nix { inherit pkgs; };
 in
 {
-  imports = [ ./syncthing.nix ];
+  # Sin imports propios: Syncthing se importa explícitamente en pc y laptop.
 
   # Compat FHS: algunos agentes y reproductores de audio buscan rutas
   # absolutas de distro para notificaciones. NixOS no tiene /usr/bin; se crea
