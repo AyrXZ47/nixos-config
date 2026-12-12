@@ -118,7 +118,7 @@ let
             workspaces = {
               {
                 name = "personal",
-                path = "~/Sync/Notes",
+                path = "~/Datahaven/Notes",
               },
             },
             wiki_link_func = function(opts)

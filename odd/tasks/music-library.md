@@ -1,6 +1,6 @@
 # Biblioteca de musica: comparar contra YT Music y reparar metadatos
 
-Herramienta `ytmusic` (check/fix) para la carpeta plana `~/Sync/My Music` (6219 `.opus`
+Herramienta `ytmusic` (check/fix) para la carpeta plana `~/Datahaven/Tracks` (6219 `.opus`
 de yt-dlp). Sustituye el trabajo manual de cruzar la playlist "pendientes" contra la
 biblioteca y deshace el dano de Picard/MusicBrainz sin re-descargar audio.
 

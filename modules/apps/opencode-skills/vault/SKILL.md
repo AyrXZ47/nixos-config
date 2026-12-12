@@ -1,7 +1,7 @@
 ---
 name: vault
 description: >
-  Cómo usar el vault de Obsidian (~/Sync/Notes) como memoria de largo plazo:
+  Cómo usar el vault de Obsidian (~/Datahaven/Notes) como memoria de largo plazo:
   mapa de carpetas, recetas de búsqueda con rg, dónde y cómo escribir una
   decisión, y qué nunca tocar. Usala cuando falte contexto que no está en la
   conversación, cuando el usuario diga "lo que decidimos", "dónde lo anoté",
@@ -28,10 +28,10 @@ vault entero no.
 
 1. **Por tag**: conviven dos formatos de frontmatter — lista YAML en notas
    normales y array inline en las notas del plugin dotpm. Cubrí ambos:
-   `rg -l -e '^\s+- nixos-config\s*$' -e 'tags:.*"nixos-config"' ~/Sync/Notes --glob '*.md'`
-2. **Por tema**: `rg -l -i 'pipewire|audio' ~/Sync/Notes --glob '*.md'`
-3. **Por wikilink**: `rg -l '\[\[Nix\]\]' ~/Sync/Notes`
-4. **Por título de nota**: `fd -t f -i 'nix' ~/Sync/Notes`
+   `rg -l -e '^\s+- nixos-config\s*$' -e 'tags:.*"nixos-config"' ~/Datahaven/Notes --glob '*.md'`
+2. **Por tema**: `rg -l -i 'pipewire|audio' ~/Datahaven/Notes --glob '*.md'`
+3. **Por wikilink**: `rg -l '\[\[Nix\]\]' ~/Datahaven/Notes`
+4. **Por título de nota**: `fd -t f -i 'nix' ~/Datahaven/Notes`
 5. Leé **solo** los archivos que matchean. Si son muchos, ordená por fecha
    (`ls -t`) y abrí los 2–3 más recientes.
 

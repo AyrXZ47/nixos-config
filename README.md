@@ -200,7 +200,7 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
 
 ### Editor & Dev
 - **Neovim** (LazyVim) — tema NeoCyberVim, smear-cursor, render-markdown,
-  obsidian.nvim (`~/Sync/Notes`), mason, rainbow-delimiters,
+  obsidian.nvim (`~/Datahaven/Notes`), mason, rainbow-delimiters,
   treesitter-context, lsp_lines; multicursor.nvim
   (`<leader>mj`/`<leader>mk` añaden cursor abajo/arriba, `<leader>mn` al siguiente
   match, Ctrl+click, `<Esc>` cierra); LSPs: lua-language-server,
@@ -242,14 +242,14 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
 - **Pi pelado**: se instala `pkgs.pi-coding-agent` y nada más. `pi.nix` borra
   paquetes, extensions, agentes, chains, MCPs y restos de gentle-ai en cada
   switch; solo conserva `auth.json`, sesiones y el modelo por defecto.
-- **Memoria**: el vault `~/Sync/Notes` ES la memoria; no hay MCP ni índice que
+- **Memoria**: el vault `~/Datahaven/Notes` ES la memoria; no hay MCP ni índice que
   mantener. El agente busca con `rg` (tags, temas, wikilinks) y lee solo lo que
   matchea; la skill global `vault` tiene el mapa de carpetas y las recetas.
   Basic Memory se retiró el 2026-11-04: rompía en cada release y nunca llegó a
   guardar nada. Si aparece `basic-memory` en `opencode.json`, la activación lo
   borra de `mcp.servers`.
 - **Tablero de trabajo (dotpm)**: el plugin `project-manager` de Obsidian
-  guarda proyectos y tareas como Markdown en `~/Sync/Notes/Projects`. El CLI
+  guarda proyectos y tareas como Markdown en `~/Datahaven/Notes/Projects`. El CLI
   `@dotpm/cli` (paquete `dotpm` 0.2.0 en `opencode.nix`, sin `dlx` ni red) habla con
   la Local API del plugin en `127.0.0.1:27201` y se expone como MCP: el agente
   lee y actualiza el kanban en vivo. Requiere Obsidian desktop abierto con

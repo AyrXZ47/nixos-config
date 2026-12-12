@@ -25,9 +25,9 @@ let
     done
     [ "$i" -lt 120 ] || exit 0
 
-    # Versionado de la carpeta raiz `default` (~/Sync): staggered, 30 dias.
+    # Versionado de la carpeta raiz `default` (~/Datahaven): staggered, 30 dias.
     # Sin esto un borrado o una edicion se propaga a todos los peers sin vuelta
-    # atras. Las versiones viven en ~/Sync/.stversions (Syncthing las ignora
+    # atras. Las versiones viven en ~/Datahaven/.stversions (Syncthing las ignora
     # al sincronizar). El limite es la retencion, no la ubicacion: 30 dias +
     # cleanup horario evitan los 23 GB que crecio el default de un ano.
     # OJO: este script corre como root; fsPath debe quedar vacio para que
@@ -67,9 +67,9 @@ in
   # 127.0.0.1:8384. Corre como yovick (el user por defecto "syncthing" no tiene
   # permisos sobre /home/yovick) con config en /home/yovick/.config/syncthing.
   # dataDir es el estado/config (~/.config/syncthing), NO la carpeta sincronizada.
-  # La carpeta raiz del cluster (`default`) vive en ~/Sync y se administra por
+  # La carpeta raiz del cluster (`default`) vive en ~/Datahaven y se administra por
   # API REST/GUI: no es declarativa, esta guardada en config.xml. Todo lo que
-  # quede fuera de ~/Sync se propaga como borrado a los pares.
+  # quede fuera de ~/Datahaven se propaga como borrado a los pares.
   services.syncthing = {
     enable = true;
     user = "yovick";

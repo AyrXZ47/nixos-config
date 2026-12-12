@@ -14,7 +14,7 @@ description: >
 
 Un solo prompt basta: "dale mantenimiento a mis hosts". Esta skill ejecuta el
 ritual completo desde el host donde estés (pc o laptop) sobre **todos** los
-hosts del flake. La nota canónica es `~/Sync/Notes/PC & AI/Nix.md`; si algo no
+hosts del flake. La nota canónica es `~/Datahaven/Notes/PC & AI/Nix.md`; si algo no
 coincide, manda el código de `modules/` y esa nota se actualiza.
 
 ## Política fija (desde 2026-12-09)
@@ -27,7 +27,7 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
   `~/.local/share/flatpak`, `~/.config/flatpak`, `~/.cache/flatpak` y
   `~/.var/app` de cada usuario si el binario no existe.
 - **Cero `.bak`, `.old`, `.orig`, `*~`, papelera y backups de software no
-  usado.** Los documentos personales no se tocan. `~/Sync/.stversions` SÍ se
+  usado.** Los documentos personales no se tocan. `~/Datahaven/.stversions` SÍ se
   conserva: es el versionado de Syncthing (staggered 30 días, cleanup horario).
   No se borra a mano; si crece, se baja la retención en `syncthing.nix`.
 - **Cero carpetas/cachés de software no instalado.** Antes de borrar, se
@@ -99,7 +99,7 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
     teléfono.
 
 11. **Dejar constancia.** Agregar una entrada fechada al final de
-    `~/Sync/Notes/PC & AI/Nix.md` con: fecha, hosts y generaciones, espacio
+    `~/Datahaven/Notes/PC & AI/Nix.md` con: fecha, hosts y generaciones, espacio
     liberado, SMART/scrub, resultado del auditor, pendientes y commits. Esa nota
     es la memoria; la próxima sesión lee eso, no un task completado.
 
