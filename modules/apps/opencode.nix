@@ -154,7 +154,7 @@ let
             "${dotpm}/bin/dotpm"
             "mcp"
             "--vault"
-            "${config.home.homeDirectory}/Sync/Notes"
+            "${config.home.homeDirectory}/Cyberdeck/Relic"
           ];
           timeout = {
             startup = 180000;
@@ -244,7 +244,7 @@ in
   # nada. La memoria durable vive en el vault, que el agente lee con grep.
   home.activation.removeBasicMemory = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     rm -rf "$HOME/.basic-memory"
-    rmdir "$HOME/Sync/Notes/PC & AI/Memory" 2>/dev/null || true
+    rmdir "$HOME/Cyberdeck/Relic/PC & AI/Memory" 2>/dev/null || true
   '';
 
   home.activation.ensureOpencodeConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
