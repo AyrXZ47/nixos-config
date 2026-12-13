@@ -92,28 +92,25 @@ def audit_backups():
 
 def audit_vendor():
     print("\n## restos por nombre de vendor")
-    patterns = (
-        "*vivado*", "*xilinx*", "*packettracer*", "*gnuradio*",
-        "*ghdl*", "*gtkwave*", "*amdgpu*top*", "*cisco*",
+    terms = (
+        "vivado", "xilinx", "packettracer", "packet_tracer", "gnuradio",
+        "ghdl", "gtkwave", "amdgpu_top", "cisco",
     )
+    pat = re.compile(r"(?<![a-z0-9])(" + "|".join(terms) + r")(?![a-z0-9])", re.I)
+    # Los proyectos y el vault son archivos personales: no son restos de apps.
+    skip = {
+        ".git", ".cache", ".cargo", ".rustup", ".npm", "Sync", "Steam",
+        "opencode", "nvim", "node_modules", "Cyberdeck", "workspaces", "repos",
+    }
     found = 0
     for root, dirs, files in os.walk(HOME):
-        dirs[:] = [d for d in dirs if d not in (".git", ".cache", ".cargo", ".rustup", "Sync", "Steam", "opencode", "node_modules")]
+        dirs[:] = [d for d in dirs if d not in skip]
         for name in dirs + files:
-            low = name.lower()
-            if any(fnmatch(low, p) for p in patterns):
-                full = os.path.join(root, name)
-                if "/repos/UAZ-IEI/" in full or "/nvim/" in full:
-                    continue
-                print(full)
+            if pat.search(name):
+                print(os.path.join(root, name))
                 found += 1
     if not found:
         print("ninguno")
-
-
-def fnmatch(name, pattern):
-    import fnmatch as fn
-    return fn.fnmatch(name, pattern)
 
 
 def audit_desktop():
