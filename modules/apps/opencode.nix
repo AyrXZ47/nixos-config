@@ -119,6 +119,29 @@ let
     experimental = {
       todo = true;
     };
+    # Modelo local: llama.cpp Vulkan con Qwen4-35B-A3B "Heretic v3", que
+    # levanta `qwen4` (shell.nix) en 127.0.0.1:8080. No está en el catálogo de
+    # models.dev, así que se declara a mano con el runtime OpenAI-compatible.
+    # Solo es seleccionable en /models mientras el servidor esté corriendo.
+    providers = {
+      local = {
+        name = "Qwen4 local (llama.cpp)";
+        package = "@opencode/ai/providers/openai-compatible";
+        settings = {
+          baseURL = "http://127.0.0.1:8080/v1";
+          apiKey = "local";
+        };
+        models = {
+          qwen4 = {
+            name = "Qwen4 35B-A3B (Heretic v3)";
+            limit = {
+              context = 32768;
+              output = 8192;
+            };
+          };
+        };
+      };
+    };
     mcp = {
       servers = {
         context7 = {

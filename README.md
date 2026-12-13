@@ -522,6 +522,24 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   flat). Thinking is off by default (`-rea off`), because at 21 tok/s the
   default reasoning mode spends minutes on a trivial answer; `qwen4 -rea on`
   turns it back on (then raise `max_tokens`, the model card suggests 12288).
+
+  Clients, all pointing at `http://127.0.0.1:8080/v1` (start `qwen4` first;
+  nothing listens until you do):
+  - **Web UI**: open <http://127.0.0.1:8080> in Brave.
+  - **opencode**: provider `local` in `opencode.nix`, so
+    `/models` → `local/qwen4`, or `opencode run --model local/qwen4 "..."`.
+  - **Pi**: `~/.pi/agent/models.json` declares the provider `local`; use
+    `pi --provider local --model qwen4` or `/model` inside Pi.
+  - **Obsidian (LLM Hub)**: Settings → LLM Hub → Local LLM → Add, framework
+    *vLLM* or *LM Studio* (both are plain OpenAI), base URL
+    `http://127.0.0.1:8080`, model `qwen4`. The *Ollama* framework does not
+    work: llama-server exposes `/v1/*`, not `/api/chat`.
+  - **Brave Leo**: cannot use it. Leo's bring-your-own-model speaks the Ollama
+    API on `127.0.0.1:11434`, and llama-server does not implement `/api/chat`
+    (only the OpenAI one). Use the web UI tab instead.
+  - **curl**: `curl -s http://127.0.0.1:8080/v1/chat/completions -H
+    'Content-Type: application/json' -d '{"model":"qwen4","messages":[{"role":"user","content":"hola"}]}'`.
+
 - `bajar-qwen4` — downloads (or resumes) that GGUF, 36 GB in two shards, to
   `~/models/qwen4-35b-a3b-heretic-v3`. `qwen4` calls it on first run.
 - `narravoz <guion.md|txt> [voz]` — text to speech with Microsoft's neural
