@@ -78,7 +78,7 @@ def audit_backups():
     for root, dirs, files in os.walk(HOME):
         dirs[:] = [
             d for d in dirs
-            if d not in (".git", ".cache", ".cargo", ".rustup", ".npm", "Steam", "opencode", "node_modules")
+            if d not in (".git", ".cache", ".cargo", ".rustup", ".npm", "Steam", "opencode", "node_modules", "comfyui")
         ]
         for f in files:
             if f == "LOG.old":
@@ -100,7 +100,7 @@ def audit_vendor():
     # Los proyectos y el vault son archivos personales: no son restos de apps.
     skip = {
         ".git", ".cache", ".cargo", ".rustup", ".npm", "Sync", "Steam",
-        "opencode", "nvim", "node_modules", "Cyberdeck", "workspaces", "repos",
+        "opencode", "nvim", "node_modules", "Cyberdeck", "workspaces", "repos", "comfyui",
     }
     found = 0
     for root, dirs, files in os.walk(HOME):
