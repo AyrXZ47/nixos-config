@@ -2,19 +2,19 @@
 name: mantenimiento
 description: >
   Protocolo completo de mantenimiento de los hosts NixOS: actualizar, rebuild,
-  GC, poda a 3 generaciones, optimise, TRIM/scrub, SMART, limpieza atómica y
-  auditoría de huérfanos (cero flatpak, cero .bak/backups, cero carpetas de
-  software no instalado) en todos los hosts online. Usala cuando el usuario
-  diga "mantenimiento", "dale mantenimiento a mis hosts", "protocolo de
-  mantenimiento", "limpiá todo", "actualizá todo", "deploy full" o cuando
-  hayan pasado 15-30 días del último ritual.
+  GC, poda a 3 generaciones, optimise, TRIM/scrub, SMART, limpieza atómica
+  (incluido /tmp y /var/tmp) y auditoría de huérfanos (cero flatpak, cero
+  .bak/backups, cero carpetas de software no instalado) en todos los hosts
+  online. Usala cuando el usuario diga "mantenimiento", "dale mantenimiento a
+  mis hosts", "protocolo de mantenimiento", "limpiá todo", "actualizá todo",
+  "deploy full" o cuando hayan pasado 15-30 días del último ritual.
 ---
 
 # Mantenimiento de hosts
 
 Un solo prompt basta: "dale mantenimiento a mis hosts". Esta skill ejecuta el
 ritual completo desde el host donde estés (pc o laptop) sobre **todos** los
-hosts del flake. La nota canónica es `~/Cyberdeck/Relic/PC & AI/Nix.md`; si algo no
+hosts del flake. La nota canónica es `~/Cyberdeck/Relic/Netwatch/Nix.md`; si algo no
 coincide, manda el código de `modules/` y esa nota se actualiza.
 
 ## Política fija (desde 2026-12-09)
@@ -32,8 +32,11 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
   No se borra a mano; si crece, se baja la retención en `syncthing.nix`.
 - **Cero carpetas/cachés de software no instalado.** Antes de borrar, se
   verifica que la app no esté instalada; la data de apps vivas no se borra.
+- **Cero archivos/carpetas tmp viejos.** `mantenimiento limpieza` poda `/tmp`
+  >2 días y `/var/tmp` >7 días, sin tocar `/tmp/opencode`, sockets
+  X/ICE/XIM/font ni `systemd-private-*`.
 - **No tocar archivos personales** (`Documents`, `Downloads`, `Pictures`,
-  `Music`, `Videos`, `Sync/Notes`) ni la data de apps que sí están instaladas.
+  `Music`, `Videos`, `Cyberdeck/Relic`) ni la data de apps que sí están instaladas.
 - **Un solo escritor del repo.** Si otra sesión está trabajando, no compitas:
   avisá y esperá.
 - **Firmware no se flashea.** `fwupd` solo lista; el `fwupdmgr update` lo corre
@@ -99,7 +102,7 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
     teléfono.
 
 11. **Dejar constancia.** Agregar una entrada fechada al final de
-    `~/Cyberdeck/Relic/PC & AI/Nix.md` con: fecha, hosts y generaciones, espacio
+    `~/Cyberdeck/Relic/Netwatch/Nix.md` con: fecha, hosts y generaciones, espacio
     liberado, SMART/scrub, resultado del auditor, pendientes y commits. Esa nota
     es la memoria; la próxima sesión lee eso, no un task completado.
 

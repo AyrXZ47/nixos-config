@@ -19,7 +19,7 @@ vault entero no.
 | Ruta | Qué hay |
 |---|---|
 | `Projects/<Ámbito>/` | Tablero dotpm: `<Ámbito>.md` (índice) + `_tasks/<slug>.md`. **Frontmatter y `## Tasks` son del plugin**: no editar a mano, usar el MCP `dotpm`. |
-| `PC & AI/` | Infra y agentes. `Nix.md` = ritual de updates; `AI Agents.md` = decisiones de harnesses. |
+| `Netwatch/` | Infra y agentes. `Nix.md` = ritual de updates; `AI Agents.md` = decisiones de harnesses. |
 | `Topics/<Categoría>/` | Conocimiento por tema (Linux, IA, multimedia, herramientas…). |
 | `Academic/`, `Finances/`, `Calendar/`, `Goals/`, `Ideas/`, `Lifestyle/`, `Personal/`, `Latice/`, `Tourism/` | Áreas de vida. |
 | `AGENTS.md` (raíz) | Reglas del vault (léelo si vas a escribir mucho). |
@@ -51,7 +51,7 @@ Antes de escribir, buscá también: si la nota existe, se edita, no se duplica.
 - **Tema sin nota** → crear en la carpeta correcta, con frontmatter de tags
   (`tags: [AI, linux, dev]`) y enlazar con `[[wikilinks]]` a la nota padre.
 - **Idioma**: español, igual que el resto del vault.
-- **Una decisión, un lugar.** Si ya está en `PC & AI/Nix.md`, no la repitas en
+- **Una decisión, un lugar.** Si ya está en `Netwatch/Nix.md`, no la repitas en
   `Topics/`; enlazala.
 
 ## Sintaxis

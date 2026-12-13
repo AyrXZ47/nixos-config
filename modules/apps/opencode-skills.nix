@@ -100,7 +100,7 @@ let
     - Web: usá la búsqueda y el fetch nativos (`web_search`/`web_fetch`); en
       OpenCode es el MCP `duckduckgo`. Citá fuentes.
     - Memoria: el vault `~/Cyberdeck/Relic` ES la memoria; no hay índice ni MCP
-      que mantener. Mapa: `Projects/` (tablero dotpm), `PC & AI/` (infra y
+      que mantener. Mapa: `Projects/` (tablero dotpm), `Netwatch/` (infra y
       agentes), `Topics/<Categoría>/` (conocimiento), el resto por área de
       vida. Para contexto pasado: `rg -l -i 'tema' ~/Cyberdeck/Relic --glob
       '*.md'` y leé solo lo que matchea. Procedimiento completo: skill
