@@ -315,12 +315,23 @@
       # Levanta el servidor con API OpenAI-compatible + interfaz web en
       # http://127.0.0.1:8080. Es la puerta para Obsidian Copilot, opencode
       # (`baseURL`) o curl; no deja daemon residente, se apaga con Ctrl-C.
+      #
+      # Medido en la RX 7600 (36 GB de GGUF, 62 GB de RAM): 20-21 tok/s de
+      # generación y 65 tok/s de prompt, con 5.4 GB de VRAM ocupados. Bajar
+      # `-ncmoe` (meter expertos en la GPU) NO mejora: probado 32, 24 y 16 y
+      # da lo mismo o menos (19.6), porque el cuello es el ancho de banda de
+      # RAM para los 3B activos, no la VRAM. Por eso los expertos se quedan
+      # todos en RAM.
+      #
+      # `-rea off`: el modelo razona por defecto y a 20 tok/s eso son minutos
+      # de espera para una respuesta trivial. Para preguntas difíciles:
+      # `qwen4 -rea on` (y subir max_tokens, el card recomienda >= 12288).
       qwen4() {
         local DIR="$HOME/models/qwen4-35b-a3b-heretic-v3"
         local MODEL="$DIR/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf"
         [[ -s "$MODEL" ]] || { bajar-qwen4 || return 1; }
         llama-server -m "$MODEL" -a qwen4 \
-          --host 127.0.0.1 --port 8080 --jinja -c 32768 -fa on \
+          --host 127.0.0.1 --port 8080 --jinja -c 32768 -fa on -rea off \
           -ngl 99 -ncmoe 40 -ot 'per_layer_token_embd=CPU' \
           --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 "$@"
       }

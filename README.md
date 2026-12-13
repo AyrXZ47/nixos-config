@@ -515,7 +515,13 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   `http://127.0.0.1:8080`: web UI plus an OpenAI-compatible API for Obsidian
   Copilot, opencode or `curl`. No daemon: it lives while the terminal does.
   36 GB on disk, but it is a 3B-active MoE, so `-ncmoe 40` parks the experts
-  in RAM and the 8 GiB card only holds attention + dense weights.
+  in RAM and the 8 GiB card only holds attention + dense weights: 5.4 GB of
+  VRAM and **20-21 tok/s** (65 tok/s of prompt) with 62 GB of RAM. Sending
+  experts to the GPU does not help — the bottleneck is RAM bandwidth for the
+  3B active parameters, measured at `-ncmoe` 32, 24 and 16 (19.6-21.1 tok/s,
+  flat). Thinking is off by default (`-rea off`), because at 21 tok/s the
+  default reasoning mode spends minutes on a trivial answer; `qwen4 -rea on`
+  turns it back on (then raise `max_tokens`, the model card suggests 12288).
 - `bajar-qwen4` — downloads (or resumes) that GGUF, 36 GB in two shards, to
   `~/models/qwen4-35b-a3b-heretic-v3`. `qwen4` calls it on first run.
 - `narravoz <guion.md|txt> [voz]` — text to speech with Microsoft's neural
