@@ -25,7 +25,9 @@ coincide, manda el código de `modules/` y esa nota se actualiza.
 - **Cero flatpak.** No se instala y no se deja rastro: `mantenimiento
   limpieza` borra `/var/lib/flatpak`, `/var/cache/flatpak` y los
   `~/.local/share/flatpak`, `~/.config/flatpak`, `~/.cache/flatpak` y
-  `~/.var/app` de cada usuario si el binario no existe.
+  `~/.var/app` de cada usuario si el binario no existe. El binario no está en
+  PATH; la libflatpak que arrastra `xdg-desktop-portal` no se considera
+  instalación y no se parchea (rompería portales).
 - **Cero `.bak`, `.old`, `.orig`, `*~`, papelera y backups de software no
   usado.** Los documentos personales no se tocan. `~/Cyberdeck/.stversions` SÍ se
   conserva: es el versionado de Syncthing (staggered 30 días, cleanup horario).
