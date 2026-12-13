@@ -505,7 +505,19 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   clips are tone-mapped on the CPU (`zscale`+`tonemap`): `ffmpeg-full` has
   libplacebo, but radeonsi's VPP has no HDR support, so `tonemap_vaapi` is
   still not usable here.
-- `subtitular <video>` — Whisper (whisper.cpp) Spanish subtitles with VAD.
+- `subtitular <video>` — Whisper (whisper.cpp) Spanish subtitles with VAD,
+  named `<video>.srt` next to the file. Uses `large-v3` (FLEURS es 2.70% WER)
+  rather than `large-v3-turbo` (3.12%), runs on the RX 7600 through Vulkan
+  (`ggml_vulkan: AMD Radeon RX 7600`), and downloads its two models to
+  `~/whisper.cpp/models` the first time it runs (resumable: `curl -C -`).
+- `qwen4` — starts `llama-server` (llama.cpp Vulkan) with the local
+  Qwen4-35B-A3B "Uncensored Heretic v3" abliterated GGUF on
+  `http://127.0.0.1:8080`: web UI plus an OpenAI-compatible API for Obsidian
+  Copilot, opencode or `curl`. No daemon: it lives while the terminal does.
+  36 GB on disk, but it is a 3B-active MoE, so `-ncmoe 40` parks the experts
+  in RAM and the 8 GiB card only holds attention + dense weights.
+- `bajar-qwen4` — downloads (or resumes) that GGUF, 36 GB in two shards, to
+  `~/models/qwen4-35b-a3b-heretic-v3`. `qwen4` calls it on first run.
 - `narravoz <guion.md|txt> [voz]` — text to speech with Microsoft's neural
   voices via `edge-tts` (the Edge/Azure ones), default `es-MX-DaliaNeural`.
   A two-minute script takes about 3 s. The text is sent to Microsoft, so it is

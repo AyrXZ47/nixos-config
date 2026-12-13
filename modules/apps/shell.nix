@@ -224,26 +224,46 @@
         done
       }
 
+      # Baja un modelo de whisper.cpp a ~/whisper.cpp/models si todavía no está.
+      # Idempotente: si quedó a medias, `curl -C -` retoma desde donde iba en
+      # vez de empezar de cero (3 GB por ISP lento).
+      _whisper_modelo() {
+        local DEST="$HOME/whisper.cpp/models/$1"
+        local URL="$2"
+        [[ -s "$DEST" ]] && return 0
+        mkdir -p "''${DEST:h}"
+        echo "Descargando $1 (una sola vez)..."
+        curl -fL -C - --retry 20 --retry-all-errors --progress-bar -o "$DEST" "$URL"
+      }
+
       subtitular() {
         local FILE="$1"
+        shift
         if [ -z "$FILE" ]; then echo "Falto el archivo"; return 1; fi
         local TEMP_WAV="''${FILE%.*}_temp.wav"
         local WHISPER_DIR="$HOME/whisper.cpp"
         # BIN = whisper-cli del PATH (pkgs.whisper-cpp); el build manual
         # (~/whisper.cpp/build) ya no existe en estas máquinas.
         local BIN="$(command -v whisper-cli || echo "$WHISPER_DIR/build/bin/whisper-cli")"
-        local MODEL="$WHISPER_DIR/models/ggml-large-v3-turbo.bin"
+        # large-v3 (no turbo) y no large-v3-turbo: en FLEURS español da 2.70%
+        # de WER contra 3.12% del turbo, con el mismo comando. El turbo solo
+        # gana velocidad y acá el cuello no es el modelo: corre en la RX 7600
+        # por Vulkan (ggml_vulkan: AMD Radeon RX 7600 / RADV NAVI33).
+        local MODEL="$WHISPER_DIR/models/ggml-large-v3.bin"
         local VAD_MODEL="$WHISPER_DIR/models/ggml-silero-v6.2.0.bin"
-        if [ ! -f "$VAD_MODEL" ]; then
-          echo "Error: No encuentro el modelo VAD en $VAD_MODEL"
-          return 1
-        fi
+        _whisper_modelo ggml-large-v3.bin \
+          https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin || return 1
+        _whisper_modelo ggml-silero-v6.2.0.bin \
+          https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin || return 1
         ffmpeg -y -v error -i "$FILE" -ar 16000 -ac 1 -c:a pcm_s16le \
           -af "highpass=f=200,afftdn" "$TEMP_WAV"
         # -of nombra el srt con el nombre ORIGINAL del archivo (sin extensión),
         # no con el del wav temporal: "$FILE.srt" directamente listo para Shotcut.
+        # Cues por segmento (frase), que es lo que se lee como subtítulo.
+        # Para karaoke palabra por palabra, pasar los flags extra a mano:
+        #   subtitular video.mp4 --max-len 1 --split-on-word
         "$BIN" -m "$MODEL" -f "$TEMP_WAV" -osrt -of "''${FILE%.*}" -l es \
-          --vad -vm "$VAD_MODEL" -vt 0.50 --max-len 1 --split-on-word
+          --vad -vm "$VAD_MODEL" -vt 0.50 "$@"
         rm "$TEMP_WAV"
         echo "Listo."
       }
@@ -265,6 +285,44 @@
         local OUT="''${FILE%.*}.mp3"
         edge-tts --voice "$VOZ" --file "$FILE" --write-media "$OUT" || return 1
         echo "Listo: $OUT ($(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT")s)"
+      }
+
+      # IA LOCAL (llama.cpp Vulkan, ver modules/apps/dev.nix): Qwen4-35B-A3B
+      # "Uncensored Heretic v3", abliterated de OS-Software.
+      # Por qué este: el abliterated más limpio que hay del Qwen4 chico —
+      # toca 44 tensores de proyección (0 de los 40 expertos enrutados), deja
+      # 2/208 refusals y conserva el MMLU del original (81.51% vs 81.58%).
+      # Los "LookAtMyQuant" de Twitter no sirven acá: su runtime es MLX/CUDA.
+      #
+      # Con 8 GiB de VRAM no entra entero (36 GB en disco), pero es MoE con 3B
+      # activos: `-ncmoe 40` manda los expertos a RAM y en la GPU quedan
+      # atención + densas, que es lo que sí entra. La tabla PLE de 11.5 GB se
+      # queda en RAM del sistema (`-ot per_layer_token_embd=CPU`).
+      bajar-qwen4() {
+        local DIR="$HOME/models/qwen4-35b-a3b-heretic-v3"
+        local BASE="https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF/resolve/main"
+        local F="Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL"
+        mkdir -p "$DIR" || return 1
+        for shard in 00001-of-00002 00002-of-00002; do
+          local DEST="$DIR/$F-$shard.gguf"
+          [[ -s "$DEST" ]] && continue
+          echo "Descargando $F-$shard.gguf (36 GB en total, se puede cortar y retomar)..."
+          curl -fL -C - --retry 50 --retry-all-errors --progress-bar \
+            -o "$DEST" "$BASE/$F-$shard.gguf" || return 1
+        done
+      }
+
+      # Levanta el servidor con API OpenAI-compatible + interfaz web en
+      # http://127.0.0.1:8080. Es la puerta para Obsidian Copilot, opencode
+      # (`baseURL`) o curl; no deja daemon residente, se apaga con Ctrl-C.
+      qwen4() {
+        local DIR="$HOME/models/qwen4-35b-a3b-heretic-v3"
+        local MODEL="$DIR/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf"
+        [[ -s "$MODEL" ]] || { bajar-qwen4 || return 1; }
+        llama-server -m "$MODEL" -a qwen4 \
+          --host 127.0.0.1 --port 8080 --jinja -c 32768 -fa on \
+          -ngl 99 -ncmoe 40 -ot 'per_layer_token_embd=CPU' \
+          --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 "$@"
       }
 
       # ONE-SHOT de actualización: flake update (TODOS los inputs) + check de

@@ -13,6 +13,12 @@
     # verificar la base de PIGNUS (Atlas M0 no incluye backups: el dump
     # nocturno es la única red).
     mongodb-tools
+
+    # IA local: llama.cpp con Vulkan (RADV en la RX 7600), sin daemon ni
+    # CUDA. El modelo y los envoltorios viven en modules/apps/shell.nix
+    # (`qwen4` levanta llama-server, `bajar-qwen4` baja/retoma el GGUF).
+    # Ojo: `llama-cpp` a secas es la variante CPU; esta es la que usa la GPU.
+    llama-cpp-vulkan
   ];
 
   # Ollama RETIRADO (2026-12-10). Evaluacion:
@@ -26,4 +32,8 @@
   # Si vuelve la IA local: `llama-cpp-vulkan` (RADV en la RX 7600) y GGUF
   # directo de Hugging Face (`llama-server -hf <repo>:<quant>`), sin daemon
   # permanente. Medir antes de volver a meter un servicio de 8 GiB de VRAM.
+  #
+  # VOLVIÓ (2026-12-13) por pedido explícito: Qwen4-35B-A3B abliterated, ver
+  # `qwen4` en shell.nix. Sigue sin daemon: el proceso se levanta a mano y
+  # muere con Ctrl-C. Ollama no hizo falta ni ahora.
 }
