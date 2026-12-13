@@ -128,7 +128,7 @@ let
         name = "Qwen4 local (llama.cpp)";
         package = "@opencode/ai/providers/openai-compatible";
         settings = {
-          baseURL = "http://127.0.0.1:8080/v1";
+          baseURL = "http://127.0.0.1:11435/v1";
           apiKey = "local";
         };
         models = {

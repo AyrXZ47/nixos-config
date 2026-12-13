@@ -512,32 +512,33 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   `~/whisper.cpp/models` the first time it runs (resumable: `curl -C -`).
 - `qwen4` — starts `llama-server` (llama.cpp Vulkan) with the local
   Qwen4-35B-A3B "Uncensored Heretic v3" abliterated GGUF on
-  `http://127.0.0.1:8080`: web UI plus an OpenAI-compatible API for Obsidian
-  Copilot, opencode or `curl`. No daemon: it lives while the terminal does.
-  36 GB on disk, but it is a 3B-active MoE, so `-ncmoe 40` parks the experts
-  in RAM and the 8 GiB card only holds attention + dense weights: 5.4 GB of
-  VRAM and **20-21 tok/s** (65 tok/s of prompt) with 62 GB of RAM. Sending
-  experts to the GPU does not help — the bottleneck is RAM bandwidth for the
-  3B active parameters, measured at `-ncmoe` 32, 24 and 16 (19.6-21.1 tok/s,
-  flat). Thinking is off by default (`-rea off`), because at 21 tok/s the
-  default reasoning mode spends minutes on a trivial answer; `qwen4 -rea on`
-  turns it back on (then raise `max_tokens`, the model card suggests 12288).
+  `http://127.0.0.1:11435`. Port 11435 because 8080 is left free for web
+  projects and 11434 belongs to Ollama; `--no-webui`, because the chat lives
+  in Obsidian or Pi, not in a browser tab. No daemon: it lives while the
+  terminal does. 36 GB on disk, but it is a 3B-active MoE, so `-ncmoe 40`
+  parks the experts in RAM and the 8 GiB card only holds attention + dense
+  weights: 5.4 GB of VRAM and **20-21 tok/s** (65 tok/s of prompt). Sending
+  experts to the GPU does not help — measured at `-ncmoe` 32, 24 and 16
+  (19.6-21.1 tok/s, flat), and at `-ncmoe 0` the VRAM spills to 8.4 GB, the
+  driver swaps through PCIe and decode collapses to **3 tok/s**. Thinking is
+  off by default (`-rea off`), because at 21 tok/s the default reasoning mode
+  spends minutes on a trivial answer; `qwen4 -rea on` turns it back on (then
+  raise `max_tokens`, the model card suggests 12288).
 
-  Clients, all pointing at `http://127.0.0.1:8080/v1` (start `qwen4` first;
+  Clients, all pointing at `http://127.0.0.1:11435/v1` (start `qwen4` first;
   nothing listens until you do):
-  - **Web UI**: open <http://127.0.0.1:8080> in Brave.
+  - **Obsidian (LLM Hub)**: already configured as local LLM "vLLM" →
+    `http://127.0.0.1:11435`, model `qwen4` (data.json). The *Ollama*
+    framework does not work: llama-server exposes `/v1/*`, not `/api/chat`.
+    `/v1/models` serves both shapes, so discovery works.
   - **opencode**: provider `local` in `opencode.nix`, so
     `/models` → `local/qwen4`, or `opencode run --model local/qwen4 "..."`.
   - **Pi**: `~/.pi/agent/models.json` declares the provider `local`; use
     `pi --provider local --model qwen4` or `/model` inside Pi.
-  - **Obsidian (LLM Hub)**: Settings → LLM Hub → Local LLM → Add, framework
-    *vLLM* or *LM Studio* (both are plain OpenAI), base URL
-    `http://127.0.0.1:8080`, model `qwen4`. The *Ollama* framework does not
-    work: llama-server exposes `/v1/*`, not `/api/chat`.
   - **Brave Leo**: cannot use it. Leo's bring-your-own-model speaks the Ollama
-    API on `127.0.0.1:11434`, and llama-server does not implement `/api/chat`
-    (only the OpenAI one). Use the web UI tab instead.
-  - **curl**: `curl -s http://127.0.0.1:8080/v1/chat/completions -H
+    API on a fixed `127.0.0.1:11434`, and llama-server does not implement
+    `/api/chat`.
+  - **curl**: `curl -s http://127.0.0.1:11435/v1/chat/completions -H
     'Content-Type: application/json' -d '{"model":"qwen4","messages":[{"role":"user","content":"hola"}]}'`.
 
 - `bajar-qwen4` — downloads (or resumes) that GGUF, 36 GB in two shards, to
