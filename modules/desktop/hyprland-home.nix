@@ -88,6 +88,18 @@ in
         hl.exec_cmd("hyprctl setcursor Bibata-Material-Deep-Blue 30")
       end)
 
+      -- Salidas HEADLESS fantasma (pruebas viejas de mirror/Sunshine): si una
+      -- queda disabled en allMonitors, `hyprctl output remove` no la encuentra
+      -- (la query ignora disabled) y el reload de config la reactiva con el
+      -- catch-all en x=1920. Ahi Caelestia le asigna workspace y `r+1` desde la
+      -- barra salta a ese workspace invisible: la pantalla fisica parece
+      -- congelada. Si aparece una HEADLESS habiendo otra salida, se elimina.
+      hl.on("monitor.added", function(mon)
+        if mon.name:match("^HEADLESS%-") and #hl.get_monitors() > 1 then
+          hl.exec_cmd("${config.wayland.windowManager.hyprland.package}/bin/hyprctl output remove " .. mon.name)
+        end
+      end)
+
       ------------------------
       ---- LOOK AND FEEL ----
       ------------------------
