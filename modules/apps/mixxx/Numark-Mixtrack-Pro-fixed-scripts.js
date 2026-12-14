@@ -93,7 +93,7 @@ NumarkMixTrackPro.init = function(id) {	// called when the MIDI device is opened
 		this.state = state;
 	}
 
-	for (i=0x30; i<=0x73; i++) midi.sendShortMsg(0x90, i, 0x00); 	// Turn off all the lights
+	for (var i=0x30; i<=0x73; i++) midi.sendShortMsg(0x90, i, 0x00); 	// Turn off all the lights
 
 	NumarkMixTrackPro.hotCue = {
 			//Deck 1
@@ -283,40 +283,23 @@ NumarkMixTrackPro.flanger = function(channel, control, value, status, group) {
 // 	if (!value) return;
 
 	var deck = NumarkMixTrackPro.groupToDeck(group);
-
-	var speed = 1;
+	var effectUnit = "[EffectRack1_EffectUnit" + deck + "]";
+	var enableKey = "group_[Channel" + deck + "]_enable";
 
 	if(NumarkMixTrackPro.deleteKey[deck-1]){
 
 	// Delete + Effect = Brake
 
-//	print ("Delay: " + engine.getValue("[Flanger]","lfoDelay"));
-
-		if (engine.getValue("[Flanger]","lfoDelay") < 5026) {
-
-			speed = engine.getValue("[Flanger]","lfoDelay") / 5025;
-
-			if (speed < 0) speed = 0;
-
-		} else {
-
-			speed = (engine.getValue("[Flanger]","lfoDelay") - 5009)/ 16,586666667
-
-			if (speed > 300) speed = 300;
-		}
-
-//	print ("Speed: " + speed);
-
-		engine.brake(deck, value, speed);
+		engine.brake(deck, value, 1);
 
 		if (!value) NumarkMixTrackPro.toggleDeleteKey(channel, control, 1, status, group);
 
 	} else {
 		if (!value) return;
-		if (engine.getValue(group, "flanger")) {
-			engine.setValue(group, "flanger", 0);
+		if (engine.getValue(effectUnit, enableKey)) {
+			engine.setValue(effectUnit, enableKey, 0);
 		}else{
-			engine.setValue(group, "flanger", 1);
+			engine.setValue(effectUnit, enableKey, 1);
 		}
 	}
 

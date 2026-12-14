@@ -33,11 +33,12 @@
   # Mixxx: mapping corregido del Numark Mixtrack Pro. El original de 2.5.6
   # llama engine.beginTimer() con el resultado de doFlash() en vez de una
   # función (Numark-Mixtrack-Pro-scripts.js:223), lo que llena el log de
-  # "Invalid timer callback" y deja LEDs/timers rotos. Se instala como mapping
-  # de usuario; en Mixxx: Preferences → Controllers → "Numark MixTrack Pro (fixed)".
-  home.file.".local/share/mixxx/controllers/Numark MixTrack Pro (fixed).midi.xml".source =
+  # "Invalid timer callback" y deja LEDs/timers rotos. Mixxx lee los mappings
+  # de usuario de ~/.mixxx/controllers/ (no ~/.local/share/mixxx/). Se instala
+  # ahí; en Mixxx: Preferences → Controllers → "Numark MixTrack Pro (fixed)".
+  home.file.".mixxx/controllers/Numark MixTrack Pro (fixed).midi.xml".source =
     ../modules/apps/mixxx/Numark-Mixtrack-Pro-fixed.midi.xml;
-  home.file.".local/share/mixxx/controllers/Numark-Mixtrack-Pro-fixed-scripts.js".source =
+  home.file.".mixxx/controllers/Numark-Mixtrack-Pro-fixed-scripts.js".source =
     ../modules/apps/mixxx/Numark-Mixtrack-Pro-fixed-scripts.js;
 
   # Estilo neón de mplcyberpunk aplicado a TODAS las gráficas de matplotlib
