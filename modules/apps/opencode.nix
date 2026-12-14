@@ -187,9 +187,6 @@ let
     };
   });
 
-  # Chime del evento "done". DSH se retiró; queda el generador de OpenCode.
-  chimes = import ./chimes.nix { inherit pkgs; };
-
   cliSeed = pkgs.writeText "opencode-cli.json" (builtins.toJSON {
     "$schema" = "https://opencode.ai/v2/cli.json";
     theme = {
@@ -224,15 +221,24 @@ let
       paste = "compact";
       image_preview = true;
     };
+    # Sonido propio de OpenCode: el mismo low.wav que usa Caelestia para kitty
+    # (se enlaza en ~/.config/opencode/sounds/low.wav para no depender de un
+    # store path GC-able). notifications=false: el aviso de escritorio de
+    # OpenCode viajaria por OSC 99 a kitty -> Caelestia y sonaria low.wav dos
+    # veces; el tono de miniaudio suena siempre, con foco o no.
     attention = {
-      notifications = true;
+      notifications = false;
       sound = true;
       volume = 1;
-      sound_pack = "opencode.default";
-      sounds = {
-        default = "${config.home.homeDirectory}/.config/opencode/sounds/done.wav";
-        done = "${config.home.homeDirectory}/.config/opencode/sounds/done.wav";
-        subagent_done = "${config.home.homeDirectory}/.config/opencode/sounds/done.wav";
+      sounds = let
+        low = "${config.home.homeDirectory}/.config/opencode/sounds/low.wav";
+      in {
+        default = low;
+        done = low;
+        subagent_done = low;
+        question = low;
+        permission = low;
+        error = low;
       };
     };
     highlights = true;
@@ -246,9 +252,10 @@ in
 
   home.packages = [ pkgs.opencode dotpm duckduckgo-mcp browse ];
 
-  # Chime de fin de sesion. El archivo queda en una ruta estable para que la
-  # config de OpenCode no dependa de un store path.
-  home.file.".config/opencode/sounds/done.wav".source = chimes.opencode;
+  # Tono de notificacion (el mismo que Caelestia usa para kitty). El archivo
+  # queda en una ruta estable para que la config de OpenCode no dependa de un
+  # store path que el GC pueda llevarse.
+  home.file.".config/opencode/sounds/low.wav".source = "${pkgs.caelestiaNotificationSounds}/low.wav";
 
   # Hindsight se retiro (2026-10-30): requeria Ollama para extraer hechos y no
   # sirve en laptop ni nix-on-droid. Se borra el runtime/config local y se
@@ -291,6 +298,9 @@ except (OSError, ValueError):
     cur = {}
 
 cur.pop("default_agent", None)
+# sound_pack es decorativo en 2.5.0 (el tono sale de attention.sounds).
+if isinstance(cur.get("attention"), dict):
+    cur["attention"].pop("sound_pack", None)
 mcp = cur.get("mcp")
 if isinstance(mcp, dict):
     # La config real vive en mcp.servers.<nombre>; el nivel mcp.* directo

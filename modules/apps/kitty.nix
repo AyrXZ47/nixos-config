@@ -42,8 +42,9 @@
       # Notificacion de escritorio cuando un comando largo termina en una
       # ventana que no tiene foco. Usa el `notify` nativo de kitty (kitten
       # notify -> org.freedesktop.Notifications), asi que Caelestia la pinta
-      # con el mismo estilo y le pone el sonido de urgencia normal. Antes
-      # kitty no avisaba nada: el `enable_audio_bell=no` solo quita el bell.
+      # con el mismo estilo y le pone `low.wav` (en Notifs.qml el tono va por
+      # app: kitty/opencode = low, el resto = high). Antes kitty no avisaba
+      # nada: el `enable_audio_bell=no` solo quita el bell.
       notify_on_cmd_finish = "unfocused 10.0 notify";
       # Scroll del trackpad: en Wayland es un dispositivo de alta precisión, así
       # que manda `touch_scroll_multiplier` y no `wheel_scroll_multiplier`. El

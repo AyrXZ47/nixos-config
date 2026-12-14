@@ -368,6 +368,10 @@ PYEOF
             -ar 48000 -c:a pcm_s16le $out/high.wav
         '';
       in {
+        # Mismos WAV normalizados para los modulos (Ferdium/kitty via Caelestia y
+        # el tono propio de OpenCode).
+        caelestiaNotificationSounds = notificationSounds;
+
         caelestia-shell = prev.caelestia-shell.overrideAttrs (old: {
           postPatch = (old.postPatch or "") + ''
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
@@ -433,11 +437,12 @@ PYEOF
             'return Colours.tPalette.m3surfaceContainer;'
 
             # Sonido de notificaciones: Caelestia no reproduce nada al recibir
-            # una notificacion externa (WhatsApp, correo, kitty...). Urgencia
-            # baja -> cyberpunk_2077; normal/critica -> cp77_dial_tone. Los WAV
-            # ya vienen normalizados y en 4.0 (FL/FR/RL/RR). Volumen del
-            # stream 1.0: el master del sink sigue aplicandose (no se ignora).
-            # DND sigue silenciando todo.
+            # una notificacion externa (WhatsApp, correo, kitty...). El tono va
+            # por app, no por urgencia: kitty (y OpenCode, que llega por OSC 99
+            # a traves de kitty) -> low.wav; el resto (Ferdium, KDE Connect,
+            # scripts, ...) -> high.wav. Los WAV ya vienen normalizados y en 4.0
+            # (FL/FR/RL/RR). Volumen del stream 1.0: el master del sink sigue
+            # aplicandose (no se ignora). DND sigue silenciando todo.
             substituteInPlace services/Notifs.qml \
               --replace-fail \
             '        onNotification: notif => {
@@ -445,7 +450,8 @@ PYEOF
             '        onNotification: notif => {
             notif.tracked = true;
             if (!props.dnd) {
-                const sound = notif.urgency === NotificationUrgency.Low ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
+                const app = (notif.appName ?? "").toLowerCase();
+                const sound = app.includes("kitty") || app.includes("opencode") ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
                 Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", sound]);
             }'
 

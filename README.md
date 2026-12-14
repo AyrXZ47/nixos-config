@@ -220,10 +220,12 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
 - **Modelo único**: `opencode-go/deepseek-v4.1-flash` con variante `max` para
   todas las sesiones. El root `model` acepta `{ providerID, model, variant }`;
   no hace falta tocar cada agente.
-- **Notificaciones**: `cli.json` prende `attention.notifications`, `sound`,
-  `sound_pack` y `volume: 1`, con un WAV generado en build para `done` y
-  `subagent_done`; `common-cli.nix` crea `/usr/bin/pw-play` para que el audio
-  no dependa del PATH.
+- **Notificaciones**: `cli.json` prende `attention.sound` con `volume: 1` y
+  todos los eventos apuntando al `low.wav` de Caelestia (el mismo tono que
+  kitty; `attention.notifications` queda apagado para no sonar doble vía
+  OSC 99 -> kitty). Los WAV salen de `assets/sounds/{low,high}.mp3` vía
+  `pkgs.caelestiaNotificationSounds`; `common-cli.nix` crea `/usr/bin/pw-play`
+  para que el audio no dependa del PATH.
 - **Skills globales**: `security-audit` (Cloudflare), `ponytail`,
   `frontend-design` (Anthropic) y `obsidian-markdown`, `obsidian-bases`,
   `json-canvas` (Obsidian) se bajan de upstream con `fetchFromGitHub` en
