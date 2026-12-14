@@ -1846,6 +1846,72 @@ input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
       '';
     };
 
+    # Apagado de pantalla por idle (timeout 2400 de Caelestia).
+    # PC: NO usar `dpms off`. El MAG 255XF entra en DP Deep Sleep al quedarse
+    # sin enlace, tira DP-1, lo reengancha como hotplug y Hyprland hace modeset
+    # y lo vuelve a encender a los minutos (ver hyprland.log: "Connector DP-1
+    # disconnected" -> "connected" -> "Modesetting"). Deshabilitar la salida
+    # con `hl.monitor(disabled=true)` corta la CRTC igual pero la regla queda
+    # viva a traves del reconnect, asi que el monitor no se reenciende hasta
+    # que screen-on reaplica la config al primer input. El estado (JSON de
+    # salidas) vive en XDG_RUNTIME_DIR: no persiste a un reboot.
+    # Laptop/VM no tienen ese problema y siguen con dpms off/on de siempre.
+    "hypr/scripts/screen-off.sh" = {
+      executable = true;
+      text =
+        if hostName == "nixos-pc"
+        then ''
+          #!/usr/bin/env bash
+          set -u
+          state="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-screen-off.json"
+          # Ya apagada (p. ej. el shell se reinicio estando en idle): no pisar
+          # la config de salidas guardada.
+          [ -s "$state" ] && exit 0
+          monitors=$(hyprctl monitors -j 2>/dev/null) || exit 0
+          names=$(printf '%s' "$monitors" | ${pkgs.jq}/bin/jq -r '.[].name') || exit 0
+          [ -n "$names" ] || exit 0
+          printf '%s\n' "$monitors" > "$state"
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            hyprctl eval "hl.monitor({ output = \"$name\", disabled = true })" >/dev/null 2>&1 || true
+          done <<< "$names"
+        ''
+        else ''
+          #!/usr/bin/env bash
+          exec hyprctl dispatch dpms off
+        '';
+    };
+    "hypr/scripts/screen-on.sh" = {
+      executable = true;
+      text =
+        if hostName == "nixos-pc"
+        then ''
+          #!/usr/bin/env bash
+          set -u
+          state="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-screen-off.json"
+          if [ -s "$state" ]; then
+            # disabled=false a secas re-habilita con el modo preferido (60 Hz)
+            # y pierde 10-bit; hay que devolver la config completa en el mismo
+            # hl.monitor para conservar 300 Hz y XRGB2101010.
+            while IFS= read -r cmd; do
+              [ -n "$cmd" ] || continue
+              hyprctl eval "$cmd" >/dev/null 2>&1 || true
+            done < <(${pkgs.jq}/bin/jq -r '
+              .[] |
+              "hl.monitor({ output = \"\(.name)\", disabled = false, mode = \"\(.width)x\(.height)@\(.refreshRate)\", position = \"\(.x)x\(.y)\", scale = \(.scale), transform = \(.transform), bitdepth = 10"
+              + (if .mirrorOf != "none" then ", mirror = \"\(.mirrorOf)\"" else "" end)
+              + " })"' "$state")
+            rm -f "$state"
+          fi
+          # Limpia cualquier DPMS off manual/heredado.
+          hyprctl dispatch dpms on >/dev/null 2>&1 || true
+        ''
+        else ''
+          #!/usr/bin/env bash
+          exec hyprctl dispatch dpms on
+        '';
+    };
+
     # Bloqueo: lo pinta Caelestia (WlSessionLock), pero ademas hay dos
     # side-effects del repo que el shell no conoce:
     #   1) cliphist wipe: el historial captura TODO (incl. passwords de

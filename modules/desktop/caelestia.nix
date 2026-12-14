@@ -84,9 +84,14 @@ let
       };
       # Idle del shell: a los 30 min bloquea (via lock.sh, para conservar el
       # wipe de cliphist y los perfiles RGB) y diez minutos despues apaga la
-      # pantalla (dpms). NO suspende: el auto-suspend se elimino porque en la PC
+      # pantalla. NO suspende: el auto-suspend se elimino porque en la PC
       # el S3 aborta al instante (ver modules/hardware/openrgb.nix) y cada
       # intento reseteaba los USB. Sin swap en disco tampoco hay hibernacion real.
+      #
+      # El apagado de pantalla va por script y no por `dpms off` directo: en la
+      # PC el MSI MAG 255XF entra en DP Deep Sleep al cortar el enlace, tira y
+      # reengancha DP-1 como hotplug y Hyprland lo vuelve a encender solo a los
+      # minutos. screen-off/screen-on lo resuelven por host (ver hyprland-home).
       idle = {
         lockBeforeSleep = true;
         inhibitWhenAudio = true;
@@ -98,8 +103,8 @@ let
           }
           {
             timeout = 2400;
-            idleAction = "dpms off";
-            returnAction = "dpms on";
+            idleAction = [ "/home/yovick/.config/hypr/scripts/screen-off.sh" ];
+            returnAction = [ "/home/yovick/.config/hypr/scripts/screen-on.sh" ];
           }
         ];
       };
