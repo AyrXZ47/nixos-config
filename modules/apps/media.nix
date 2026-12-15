@@ -83,7 +83,6 @@ in
     audacity
     mixxx
     shotcut
-    obs-studio
     vlc
     # whisper-cli en el PATH del sistema para `subtitular` (shell.nix), con
     # Vulkan para la RX 7600. Es el mismo binario GPU que usaba Shotcut, solo

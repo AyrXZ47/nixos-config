@@ -913,7 +913,13 @@ import qs.services' \
             '        for pid in subprocess.run(["pidof", RECORDER], capture_output=True, text=True).stdout.split(): subprocess.run(["kill", "-TERM", pid])' \
               --replace-fail \
             '            "--action=watch=Watch",' \
-            '            "-t", "5000", "--action=watch=Watch",'
+            '            "-t", "5000", "--action=watch=Watch",' \
+              --replace-fail \
+            'args += [focused_monitor["name"], "-f", str(round(focused_monitor["refreshRate"]))]' \
+            'args += [focused_monitor["name"], "-f", str(min(30, max(1, round(focused_monitor["refreshRate"]))))]' \
+              --replace-fail \
+            'args += ["-f", str(max_rr)]' \
+            'args += ["-f", str(min(30, max_rr) if max_rr else 30)]'
 
             scheme_dir=$(echo $out/lib/python*/site-packages/caelestia/data/schemes)
             mkdir -p $scheme_dir/cyberpunk/default

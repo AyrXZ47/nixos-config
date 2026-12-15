@@ -727,8 +727,8 @@ in
         # Complemento del GameMode de Caelestia: al entrar cierra de forma
         # ordenada (SIGTERM, sin SIGKILL, esperando hasta 5s) las apps de
         # trabajo/escritorio que levanta time-to-work y deja Steam/juegos/
-        # Proton/Wine/gamescope/OBS/qpwgraph intactos (qpwgraph enruta el audio
-        # a todas las bocinas, tambien con Steam); pausa el wallpaper mpvpaper
+        # Proton/Wine/gamescope/qpwgraph intactos (qpwgraph enruta el audio a
+        # todas las bocinas, tambien con Steam); pausa el wallpaper mpvpaper
         # para no gastar GPU decodificando video durante el juego.
         set -euo pipefail
         mode="''${1:-on}"

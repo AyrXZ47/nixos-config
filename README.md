@@ -306,8 +306,8 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
 Productivity: OnlyOffice, Obsidian, KeePassXC, Syncthing, Brave (navegador
 default, incluye ventana privada con Tor), Ferdium (mensajería, arranca con
 `SUPER W` en el workspace especial `communication`); se muestra con `SUPER CTRL C`.
-Creative: Blender, Krita, GIMP, Inkscape, Audacity, Mixxx, Shotcut, OBS Studio,
-VLC.
+Creative: Blender, Krita, GIMP, Inkscape, Audacity, Mixxx, Shotcut, VLC.
+Grabación de pantalla: Caelestia (gpu-screen-recorder con VAAPI).
 Engineering: KiCad 10 (simulador SPICE embebido + librería de ~50k modelos:
 `spice-find` y `spice-get`, ver "KiCad + SPICE" abajo), ngspice, FreeCAD,
 OpenRocket, OpenMotor.
