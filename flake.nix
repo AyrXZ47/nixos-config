@@ -421,6 +421,15 @@ PYEOF
 ''${osind}    sourceComponent: SysInfo.isDefaultLogo ? caelestiaLogo : distroIcon
 ''${osind}}"
 
+            # Barra de estado: el indicador de Bluetooth ya cuenta la historia
+            # (habilitado/conectado) y su popout lista los dispositivos. El
+            # Repeater de BluetoothStatus pintaba un icono extra por cada mouse
+            # o teclado conectado y llenaba la barra al pedo.
+            substituteInPlace modules/bar/components/status/BluetoothStatus.qml \
+              --replace-fail \
+            'values: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected)' \
+            'values: []'
+
             # Notificaciones nativas (caps/num lock incluidos, son toasts): anclar
             # los toasts arriba-derecha, bajo las notificaciones, y darles el mismo
             # fondo que notifications/Notification.qml.

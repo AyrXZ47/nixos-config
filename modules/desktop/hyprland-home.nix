@@ -589,6 +589,13 @@ in
   # modules/desktop/hyprland.nix.
   services.blueman-applet.enable = true;
 
+  # El applet de blueman no se usa para la UI (eso lo hace Caelestia), solo
+  # como agente BlueZ. Su plugin ConnectionNotifier manda notificaciones
+  # Connected/Disconnected cada vez que el mouse sale de deep sleep y se
+  # reconecta: se deshabilita. plugin-list es la lista de overrides de
+  # plugins (prefijo `!` = apagado; el resto usa su default/autoload).
+  dconf.settings."org/blueman/general".plugin-list = [ "!ConnectionNotifier" ];
+
   # --- Agente de secretos de NetworkManager ---
   # SIN esto, NM no puede pedir la PSK del Wi-Fi cuando el AP cae y el perfil
   # tiene que re-autenticar: falla al instante con
