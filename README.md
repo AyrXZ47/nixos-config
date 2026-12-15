@@ -625,12 +625,23 @@ destraba cuando el PR #529 (proot nuevo) esté mergeado de forma utilizable.
 **opencode** no vive en el profile nix: el output standalone no viene de la
 caché binaria, el store del celular lo perdía y el profile quedaba con symlink
 muerto (`command not found` sin error). Se instala por activación de home-manager
-desde el tarball verificado commiteado al repo (`nix-on-droid/opencode-1.18.16.tar.gz`,
-60 MB — el asset upstream fue re-subido y su CDN servía hashes distintos por región),
-extrayéndolo a `~/.opencode/bin` con `patchelf` que re-apunta el interpreter ELF
-al loader de glibc del store (el binario standalone pide `/lib/ld-linux-aarch64.so.1`,
-inexistente en nix-on-droid). Autocurable: cada switch lo reinstala. Al subir de
-versión: reemplazar el tarball y ajustar la versión en `configuration.nix`.
+desde el tarball verificado commiteado al repo (`nix-on-droid/opencode-1.19.6.tar.gz`,
+75 MB — el `bin/opencode` de `opencode-linux-arm64` 1.19.6 en npm; solo pide
+`GLIBC_2.17`, así que corre con el 2.40 del pin), extrayéndolo a `~/.opencode/bin`
+con `patchelf` que re-apunta el interpreter ELF al loader de glibc del store (el
+binario standalone pide `/lib/ld-linux-aarch64.so.1`, inexistente en
+nix-on-droid). Autocurable: cada switch lo reinstala. Al subir de versión:
+descargar el tgz de `opencode-linux-arm64` de npm, repaquetar solo `bin/opencode`
+como `opencode` en la raíz, reemplazar el tarball y ajustar la referencia en
+`nix-on-droid/flake.nix`.
+
+**MCPs en el celular**: `configuration.nix` siembra `~/.config/opencode/opencode.json`
+con merge idempotente (igual que `modules/apps/opencode.nix`) y conecta los MCPs
+que aplican a Android: `context7` y `gh_grep` (HTTP remoto) y `duckduckgo` (local,
+mismo paquete compartido `modules/apps/duckduckgo-mcp.nix`). `browse` (Brave de
+escritorio) y `dotpm` (API local de Obsidian desktop, y el vault no se sincroniza
+al celular) no aplican aquí. El seed también borra el viejo `mcp.serena` y
+`default_agent` cuando quedaron de una config anterior.
 
 **rtk** sigue el mismo patrón de opencode (release prebuilt, tarball commiteado
 `nix-on-droid/rtk-0.48.0-aarch64.tar.gz`, 4 MB): el paquete no existe en nixpkgs

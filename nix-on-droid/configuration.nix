@@ -106,6 +106,39 @@
         system = "aarch64-linux";
         overlays = [ piOverlay ];
       };
+
+      # Mismo paquete que los hosts de escritorio (modules/apps/duckduckgo-mcp.nix).
+      duckduckgoMcp = import ../modules/apps/duckduckgo-mcp.nix { inherit pkgs; };
+
+      # opencode.json del celular: mismos MCPs que aplican en Android. browse
+      # (Brave x86) y dotpm (API local de Obsidian desktop; el vault no se
+      # sincroniza al celular) no van. Se siembra con merge idempotente, igual
+      # que modules/apps/opencode.nix, porque opencode reescribe el archivo.
+      opencodeSeed = pkgs.writeText "opencode.json" (builtins.toJSON {
+        "$schema" = "https://opencode.ai/config.json";
+        model = {
+          providerID = "opencode-go";
+          model = "deepseek-v4.1-flash";
+          variant = "high";
+        };
+        websearch = false;
+        experimental.todo = true;
+        mcp.servers = {
+          context7 = {
+            type = "remote";
+            url = "https://mcp.context7.com/mcp";
+          };
+          gh_grep = {
+            type = "remote";
+            url = "https://mcp.grep.app";
+          };
+          duckduckgo = {
+            type = "local";
+            command = [ "${duckduckgoMcp}/bin/duckduckgo-mcp-server" ];
+            timeout.startup = 120000;
+          };
+        };
+      });
     in
   {
     home.stateVersion = "24.05";
@@ -117,9 +150,8 @@
       # Pi pelado: solo settings minimos. El modulo compartido tambien limpia
       # cualquier resto de gentle-ai de una instalacion anterior.
       ../modules/apps/pi.nix
-      # Skills globales de OpenCode (security-audit + ponytail) y AGENTS.md.
-      # En Android OpenCode sigue en v1; los archivos quedan listos para
-      # cuando se actualice el tarball.
+      # Skills globales de OpenCode (security-audit + ponytail), comandos y
+      # AGENTS.md. El binario (1.19.6) y los MCPs se configuran abajo.
       ../modules/apps/opencode-skills.nix
     ];
 
@@ -129,7 +161,7 @@
     # Pi en el perfil del home. Van aqui (y no en environment.packages) porque
     # el buildEnv de nix-on-droid junta TODO y duplicar binarios ahi da "two
     # given paths contain a conflicting subpath".
-    home.packages = [ pkgsForHome.pi ];
+    home.packages = [ pkgsForHome.pi duckduckgoMcp ];
 
     # fastfetch con la MISMA config que la pc (separador, titulo, modulos),
     # pero con logo ascii de nixos: el PNG va por protocolo kitty, que la app
@@ -197,6 +229,45 @@
       chmod +x "$HOME/.local/bin/rtk"
     '';
 
+    # Siembra de opencode.json con los MCPs del celular. Merge idempotente:
+    # las claves del seed mandan y el resto del archivo se conserva. Limpia
+    # default_agent y el viejo mcp.serena (formato flat) de configs previas.
+    home.activation.seedOpencode = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${pkgs.coreutils}/bin/mkdir -p "$HOME/.config/opencode"
+      ${pkgs.python3}/bin/python3 - "$HOME/.config/opencode/opencode.json" "${opencodeSeed}" <<'PY'
+import json, os, sys
+
+path, seedf = sys.argv[1], sys.argv[2]
+seed = json.load(open(seedf))
+try:
+    cur = json.load(open(path))
+except (OSError, ValueError):
+    cur = {}
+
+cur.pop("default_agent", None)
+mcp = cur.get("mcp")
+if isinstance(mcp, dict):
+    mcp.pop("serena", None)
+    servers = mcp.get("servers")
+    if isinstance(servers, dict):
+        servers.pop("serena", None)
+
+def merge(dst, src):
+    for key, value in src.items():
+        if isinstance(value, dict) and isinstance(dst.get(key), dict):
+            merge(dst[key], value)
+        else:
+            dst[key] = value
+
+merge(cur, seed)
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(cur, f, indent=2)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+    '';
+
     # Máximo 3 generaciones SIEMPRE (por conteo, no por edad), igual que
     # el mantenimiento manual de modules/core/nix-optimization.nix en los hosts
     # de escritorio (ahí ya no hay timer: se poda a mano cuando toca). Aquí no
@@ -206,8 +277,14 @@
     # read_symlink: EPERM — es no-fatal, lo imprime como "error:" y ensucia el
     # final de cada rebuild. El filtro quita SOLO esa línea (Operation not
     # permitted), no otros errores reales de nix.
+    # OJO orden: el perfil del sistema (nix-on-droid) se re-enlaza en
+    # `linkProfile`, DESPUÉS de la activación de Home Manager. En este punto
+    # la generación nueva todavía NO existe en el perfil, así que `+3` dejaba
+    # 3 viejas y el switch agregaba la cuarta (4 en total, visto 2026-12-14).
+    # `+2` deja 2 y la nueva completa las 3. Los perfiles de home/per-user sí
+    # se crean antes (linkGeneration), por eso esos siguen en `+3`.
     home.activation.trimGenerations = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/nix-on-droid --delete-generations +3 2>&1 | ${pkgs.gnugrep}/bin/grep -v "Operation not permitted" || true
+      ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/nix-on-droid --delete-generations +2 2>&1 | ${pkgs.gnugrep}/bin/grep -v "Operation not permitted" || true
       ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/per-user/nix-on-droid/profile --delete-generations +3 2>&1 | ${pkgs.gnugrep}/bin/grep -v "Operation not permitted" || true
       ${pkgs.nix}/bin/nix-env -p "$HOME/.local/state/nix/profiles/home-manager" --delete-generations +3 2>&1 | ${pkgs.gnugrep}/bin/grep -v "Operation not permitted" || true
       ${pkgs.nix}/bin/nix-collect-garbage 2>&1 | ${pkgs.gnugrep}/bin/grep -v "Operation not permitted" || true
