@@ -244,9 +244,14 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
 - **REA (ingeniería inversa)**: `rea-agents` 7.1.0 se empaqueta en Nix en
   `opencode.nix` (sin `npx` ni red en runtime) y se registra como MCP local
   `rea` en todos los hosts, con la skill `reverse-engineer-anything` que trae
-  el paquete. Arranca y sirve sus 285 tools de fábrica; los motores externos
-  (Ghidra, IDA, Hopper, Kuna, JADX) no se instalan: los targets que los
-  requieren avisan hasta configurarlos.
+  el paquete. Arranca y sirve sus 285 tools de fábrica. Las herramientas
+  externas se exponen por `reaToolsEnv` (MCP + wrapper CLI) y todas salen de
+  `cache.nixos.org`, sin compilar: Ghidra 12.2 (`ghidra-bin`) + JDK 25, Kuna
+  1.1010, ILSpy, adb/apktool, tshark/capinfos, binwalk/unblob, mitmproxy,
+  YARA, GDB, Rizin y objdump. Quedan fuera WABT (nixpkgs 1.0.41 < 1.0.42),
+  sigrok-cli (0.8.0 != 0.7.2), pwntools (pyelftools/unicorn no coinciden),
+  JADX (requiere un jar headless-mcp fuera de nixpkgs) e IDA/Hopper
+  (comerciales).
 - **Pi pelado**: se instala `pkgs.pi-coding-agent` y nada más. `pi.nix` borra
   paquetes, extensions, agentes, chains, MCPs y restos de gentle-ai en cada
   switch; solo conserva `auth.json`, sesiones y el modelo por defecto.

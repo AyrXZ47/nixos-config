@@ -37,6 +37,38 @@ let
     };
   };
 
+  # Herramientas externas de REA (providers + helpers). Solo paquetes de
+  # nixpkgs verificados en cache.nixos.org (cero builds locales). Fuera:
+  # WABT (nixpkgs 1.0.41 < 1.0.42 exigido), sigrok-cli (0.8.0 != 0.7.2),
+  # pwntools (pyelftools 0.32/unicorn 2.1.4 != 0.33/2.1.2), JADX headless
+  # MCP jar (no está en nixpkgs), IDA/Hopper (comerciales), Cutter 2.5.0
+  # (upstream: rechaza plugins Python).
+  reaToolsEnv = {
+    GHIDRA_INSTALL_DIR = "${pkgs.ghidra-bin}/lib/ghidra";
+    JAVA_HOME = "${pkgs.jdk25}";
+    # Kuna 1.1010: nixpkgs no tiene 1.1000; REA lo marca no verificado pero usable.
+    REA_KUNA_COMMAND = "${pkgs.kuna}/bin/kuna";
+    REA_ILSPY_CMD_PATH = "${pkgs.ilspycmd}/bin/ilspycmd";
+    REA_ADB_PATH = "${pkgs.android-tools}/bin/adb";
+    REA_APKTOOL_COMMAND = "${pkgs.apktool}/bin/apktool";
+    REA_TSHARK_COMMAND = "${pkgs.wireshark-cli}/bin/tshark";
+    REA_CAPINFOS_COMMAND = "${pkgs.wireshark-cli}/bin/capinfos";
+    REA_TSHARK_PRLIMIT_COMMAND = "${pkgs.util-linux}/bin/prlimit";
+    REA_OBJDUMP_COMMAND = "${pkgs.binutils}/bin/objdump";
+    REA_YARA_COMMAND = "${pkgs.yara}/bin/yara";
+    REA_GDB_COMMAND = "${pkgs.gdb}/bin/gdb";
+    REA_RIZIN_COMMAND = "${pkgs.rizin}/bin/rizin";
+    REA_BINWALK_COMMAND = "${pkgs.binwalk}/bin/binwalk";
+    REA_UNBLOB_COMMAND = "${pkgs.unblob}/bin/unblob";
+    REA_FIRMWARE_PRLIMIT_COMMAND = "${pkgs.util-linux}/bin/prlimit";
+    REA_EVM_PRLIMIT_COMMAND = "${pkgs.util-linux}/bin/prlimit";
+    REA_JAVASCRIPT_PRLIMIT_COMMAND = "${pkgs.util-linux}/bin/prlimit";
+    REA_MITMDUMP_COMMAND = "${pkgs.mitmproxy}/bin/mitmdump";
+    # Brave lo instala desktop.nix en pc/laptop/vm; en server no existe y las
+    # tools web de REA avisarán sin tumbar el MCP.
+    REA_BROWSER_EXECUTABLE = "/run/current-system/sw/bin/brave";
+  };
+
   # REA: MCP + CLI de ingeniería inversa (binarios, Electron/JS, .NET, webs,
   # Android, firmware). El tarball npm trae dist y node_modules completos; se
   # ejecuta directo con node (sin npx ni red en runtime). autoPatchelf fija los
@@ -60,7 +92,8 @@ let
       mkdir -p $out/lib/rea $out/bin
       cp -r . $out/lib/rea/
       makeWrapper ${pkgs.nodejs}/bin/node $out/bin/rea \
-        --add-flags "$out/lib/rea/scripts/rea.mjs"
+        --add-flags "$out/lib/rea/scripts/rea.mjs" \
+        ${lib.concatStringsSep " " (lib.mapAttrsToList (name: value: "--set-default ${name} ${lib.escapeShellArg (toString value)}") reaToolsEnv)}
       ln -s rea $out/bin/rea-agents
       runHook postInstall
     '';
@@ -202,6 +235,7 @@ let
             "${rea}/lib/rea/scripts/rea.mjs"
             "mcp"
           ];
+          environment = reaToolsEnv;
           timeout = {
             startup = 120000;
           };
@@ -273,7 +307,13 @@ in
 {
   imports = [ ./opencode-skills.nix ];
 
-  home.packages = [ pkgs.opencode dotpm duckduckgo-mcp browse rea ];
+  home.packages = [
+    pkgs.opencode dotpm duckduckgo-mcp browse rea
+    # Herramientas externas de REA (todas en cache.nixos.org).
+    pkgs.ghidra-bin pkgs.jdk25 pkgs.kuna pkgs.ilspycmd
+    pkgs.android-tools pkgs.apktool pkgs.wireshark-cli
+    pkgs.yara pkgs.gdb pkgs.rizin pkgs.binwalk pkgs.unblob pkgs.mitmproxy
+  ];
 
   # Tono de notificacion (el mismo que Caelestia usa para kitty). El archivo
   # queda en una ruta estable para que la config de OpenCode no dependa de un
