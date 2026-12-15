@@ -151,7 +151,7 @@
       # cualquier resto de gentle-ai de una instalacion anterior.
       ../modules/apps/pi.nix
       # Skills globales de OpenCode (security-audit + ponytail), comandos y
-      # AGENTS.md. El binario (1.19.6) y los MCPs se configuran abajo.
+      # AGENTS.md. El binario (2.5.0) y los MCPs se configuran abajo.
       ../modules/apps/opencode-skills.nix
     ];
 
@@ -198,10 +198,11 @@
     # (version pinneada declarativa — feature, no bug).
     home.activation.installOpencode = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       mkdir -p "$HOME/.opencode/bin"
-      # La activacion corre con PATH minimo: tar no encuentra gzip (Cannot
-      # exec) y su propio gzip esta fuera del profile aun. Rutas absolutas y
-      # pipe explicito, sin -z.
-      ${pkgs.gzip}/bin/gzip -dc "${opencodeTarball}" | ${pkgs.gnutar}/bin/tar -xf - -C "$HOME/.opencode/bin"
+      # La activacion corre con PATH minimo: tar no encuentra el decompresor
+      # (Cannot exec) y el propio aun no esta en el profile. Rutas absolutas y
+      # pipe explicito. El tarball va en xz (91 MB; gzip eran 125 MB y GitHub
+      # rechaza blobs >100 MB).
+      ${pkgs.xz}/bin/xz -dc "${opencodeTarball}" | ${pkgs.gnutar}/bin/tar -xf - -C "$HOME/.opencode/bin"
       # El binario standalone (bun --single) pide /lib/ld-linux-aarch64.so.1,
       # que NO existe en nix-on-droid -> 'no such file or directory' al
       # ejecutar aunque el archivo exista. patchelf re-apunta el interpreter
@@ -266,6 +267,25 @@ with open(tmp, "w") as f:
     f.write("\n")
 os.replace(tmp, path)
 PY
+    '';
+
+    # El vault SÍ está sincronizado al celular, pero Syncthing lo deja en el
+    # almacenamiento compartido (/storage/emulated/0/Cyberdeck), no en el HOME
+    # del proot. `~/Cyberdeck` no existía y el agente no podía leer la memoria.
+    # Se enlaza con la ruta que ya expone termux-setup-storage; si el symlink
+    # de storage todavía no está, cae al path absoluto. dotpm MCP sigue sin
+    # aplicar en Android (necesita la Local API de Obsidian desktop), pero el
+    # skill `dotpm`/`vault` lee el tablero por archivos con rg.
+    home.activation.linkVault = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      target=""
+      if [ -d "$HOME/storage/shared/Cyberdeck/Relic" ]; then
+        target="$HOME/storage/shared/Cyberdeck"
+      elif [ -d "/storage/emulated/0/Cyberdeck/Relic" ]; then
+        target="/storage/emulated/0/Cyberdeck"
+      fi
+      if [ -n "$target" ] && [ ! -e "$HOME/Cyberdeck" ]; then
+        ln -s "$target" "$HOME/Cyberdeck"
+      fi
     '';
 
     # Máximo 3 generaciones SIEMPRE (por conteo, no por edad), igual que

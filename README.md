@@ -630,23 +630,33 @@ destraba cuando el PR #529 (proot nuevo) esté mergeado de forma utilizable.
 **opencode** no vive en el profile nix: el output standalone no viene de la
 caché binaria, el store del celular lo perdía y el profile quedaba con symlink
 muerto (`command not found` sin error). Se instala por activación de home-manager
-desde el tarball verificado commiteado al repo (`nix-on-droid/opencode-1.19.6.tar.gz`,
-75 MB — el `bin/opencode` de `opencode-linux-arm64` 1.19.6 en npm; solo pide
-`GLIBC_2.17`, así que corre con el 2.40 del pin), extrayéndolo a `~/.opencode/bin`
-con `patchelf` que re-apunta el interpreter ELF al loader de glibc del store (el
-binario standalone pide `/lib/ld-linux-aarch64.so.1`, inexistente en
-nix-on-droid). Autocurable: cada switch lo reinstala. Al subir de versión:
-descargar el tgz de `opencode-linux-arm64` de npm, repaquetar solo `bin/opencode`
-como `opencode` en la raíz, reemplazar el tarball y ajustar la referencia en
-`nix-on-droid/flake.nix`.
+desde el tarball verificado commiteado al repo (`nix-on-droid/opencode-2.5.0.tar.xz`,
+92 MB — release oficial `opencode-linux-arm64.tar.gz` de v2.5.0 en
+github.com/anomalyco/opencode, recomprimido con `xz` porque gzip daba 125 MB y
+GitHub rechaza blobs >100 MB; solo pide `GLIBC_2.17`, así que corre con el 2.40
+del pin), extrayéndolo a `~/.opencode/bin` con `patchelf` que re-apunta el
+interpreter ELF al loader de glibc del store (el binario standalone pide
+`/lib/ld-linux-aarch64.so.1`, inexistente en nix-on-droid). Autocurable: cada
+switch lo reinstala. Al subir de versión: descargar `opencode-linux-arm64.tar.gz`
+del release de anomalyco/opencode (verificar contra `SHA256SUMS`), reempaquetar
+`opencode` en la raíz como `.tar.xz` (gzip supera el límite de GitHub), reemplazar
+el tarball y ajustar la referencia en `nix-on-droid/flake.nix`. El catálogo de modelos (labels tipo "DeepSeek V4.1
+Flash 1214") va dentro del binario; si una versión muestra uno viejo, borrar
+`~/.cache/opencode/models.json` para forzar el refresco.
 
 **MCPs en el celular**: `configuration.nix` siembra `~/.config/opencode/opencode.json`
 con merge idempotente (igual que `modules/apps/opencode.nix`) y conecta los MCPs
 que aplican a Android: `context7` y `gh_grep` (HTTP remoto) y `duckduckgo` (local,
 mismo paquete compartido `modules/apps/duckduckgo-mcp.nix`). `browse` (Brave de
-escritorio) y `dotpm` (API local de Obsidian desktop, y el vault no se sincroniza
-al celular) no aplican aquí. El seed también borra el viejo `mcp.serena` y
+escritorio) y `dotpm` (necesita la Local API de Obsidian desktop, que en Android
+no existe) no aplican aquí. El seed también borra el viejo `mcp.serena` y
 `default_agent` cuando quedaron de una config anterior.
+
+**Vault en el celular**: Syncthing lo sincroniza en el almacenamiento compartido
+(`/storage/emulated/0/Cyberdeck`), no en el HOME del proot. Una activación crea
+el symlink `~/Cyberdeck -> ~/storage/shared/Cyberdeck` para que el agente lea la
+memoria (`~/Cyberdeck/Relic`) con rg y las skills `vault`/`dotpm`. No hace falta
+ningún permiso extra: `termux-setup-storage` ya expone `~/storage/shared`.
 
 **rtk** sigue el mismo patrón de opencode (release prebuilt, tarball commiteado
 `nix-on-droid/rtk-0.48.0-aarch64.tar.gz`, 4 MB): el paquete no existe en nixpkgs

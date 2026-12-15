@@ -199,7 +199,7 @@
         # aarch64 (ningún nixpkgs 25.11 tiene el paquete y unstable no corre
         # bajo este proot), tarball verificado commiteado (4 MB).
         extraSpecialArgs = {
-          opencodeTarball = ./opencode-1.19.6.tar.gz;
+          opencodeTarball = ./opencode-2.5.0.tar.xz;
           rtkTarball = ./rtk-0.48.0-aarch64.tar.gz;
           inherit nixpkgs pi piOverlay;
         };
