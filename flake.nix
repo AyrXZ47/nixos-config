@@ -448,10 +448,12 @@ PYEOF
             # Sonido de notificaciones: Caelestia no reproduce nada al recibir
             # una notificacion externa (WhatsApp, correo, kitty...). El tono va
             # por app, no por urgencia: kitty (y OpenCode, que llega por OSC 99
-            # a traves de kitty) -> low.wav; el resto (Ferdium, KDE Connect,
-            # scripts, ...) -> high.wav. Los WAV ya vienen normalizados y en 4.0
-            # (FL/FR/RL/RR). Volumen del stream 1.0: el master del sink sigue
-            # aplicandose (no se ignora). DND sigue silenciando todo.
+            # a traves de kitty) y las capturas (Hyprshot; caelestia-cli solo
+            # cuando el summary es de screenshot, porque tambien usa esa app
+            # para esquemas/grabacion) -> low.wav; el resto (Ferdium, KDE
+            # Connect, scripts, ...) -> high.wav. Los WAV ya vienen normalizados
+            # y en 4.0 (FL/FR/RL/RR). Volumen del stream 1.0: el master del sink
+            # sigue aplicandose (no se ignora). DND sigue silenciando todo.
             substituteInPlace services/Notifs.qml \
               --replace-fail \
             '        onNotification: notif => {
@@ -460,7 +462,9 @@ PYEOF
             notif.tracked = true;
             if (!props.dnd) {
                 const app = (notif.appName ?? "").toLowerCase();
-                const sound = app.includes("kitty") || app.includes("opencode") ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
+                const summary = (notif.summary ?? "").toLowerCase();
+                const isScreenshot = app.includes("hyprshot") || (app.includes("caelestia-cli") && summary.includes("screenshot"));
+                const sound = app.includes("kitty") || app.includes("opencode") || isScreenshot ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
                 Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", sound]);
             }'
 
