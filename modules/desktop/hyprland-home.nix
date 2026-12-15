@@ -727,8 +727,9 @@ in
         # Complemento del GameMode de Caelestia: al entrar cierra de forma
         # ordenada (SIGTERM, sin SIGKILL, esperando hasta 5s) las apps de
         # trabajo/escritorio que levanta time-to-work y deja Steam/juegos/
-        # Proton/Wine/gamescope/OBS intactos; pausa el wallpaper mpvpaper para
-        # no gastar GPU decodificando video durante el juego.
+        # Proton/Wine/gamescope/OBS/qpwgraph intactos (qpwgraph enruta el audio
+        # a todas las bocinas, tambien con Steam); pausa el wallpaper mpvpaper
+        # para no gastar GPU decodificando video durante el juego.
         set -euo pipefail
         mode="''${1:-on}"
         pause="$HOME/.config/hypr/scripts/mpvpaper-pause.sh"
@@ -741,7 +742,7 @@ in
           *) exit 2 ;;
         esac
 
-        close_re='^(ferdium|brave-browser|md\.obsidian\.Obsidian|org\.mixxx\.Mixxx|org\.kde\.dolphin|kitty|qpwgraph|org\.keepassxc\.KeePassXC)$'
+        close_re='^(ferdium|brave-browser|md\.obsidian\.Obsidian|org\.mixxx\.Mixxx|org\.kde\.dolphin|kitty|org\.keepassxc\.KeePassXC)$'
         mapfile -t pids < <(hyprctl clients -j | ${pkgs.jq}/bin/jq -r --arg re "$close_re" '
           [ .[] | select((.class // "") | test($re; "i")) | .pid ] | unique[]')
 
