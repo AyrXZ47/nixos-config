@@ -1,9 +1,20 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, osConfig, hyprusePkg, ... }:
 
 # OpenCode es el harness por defecto de todos los hosts. La config se siembra
 # con merge idempotente (no home.file) porque OpenCode reescribe sus archivos
 # al vuelo. Las claves del flake mandan; el resto del archivo se conserva.
 let
+  # Computer use de Hyprland solo tiene sentido en hosts gráficos (pc/laptop/
+  # vm); el server headless no importa hyprland.nix.
+  hyprEnabled = osConfig.modules.desktop.hyprland.enable or false;
+
+  # El skill de hypruse vive dentro de su paquete Python (ruta con versión de
+  # Python); se copia a una derivación con ruta estable para enlazarlo.
+  hypruseSkill = pkgs.runCommand "hypruse-skill" { } ''
+    mkdir -p $out
+    cp -r ${hyprusePkg}/lib/python*/site-packages/hypruse/skill/. $out/
+  '';
+
   # CLI de dotpm: habla con la API local del plugin (Obsidian desktop abierto)
   # y expone sus tools por stdio para OpenCode. El paquete 0.2.0 es un bundle
   # ESM autocontenido (sin dependencias npm), así que se empaqueta directo y
@@ -240,6 +251,17 @@ let
             startup = 120000;
           };
         };
+      } // lib.optionalAttrs hyprEnabled {
+        # Computer use de Hyprland: estado semántico por IPC + screenshot +
+        # input nativo (virtual-pointer/sendshortcut/wtype). Sin root, sin
+        # ydotool/uinput. Verbos de shell: `hypruse --help`.
+        hypruse = {
+          type = "local";
+          command = [ "${hyprusePkg}/bin/hypruse" ];
+          timeout = {
+            startup = 60000;
+          };
+        };
       };
     };
   });
@@ -302,7 +324,13 @@ in
     pkgs.ghidra-bin pkgs.jdk25 pkgs.kuna pkgs.ilspycmd
     pkgs.android-tools pkgs.apktool pkgs.wireshark-cli
     pkgs.yara pkgs.gdb pkgs.rizin pkgs.binwalk pkgs.unblob pkgs.mitmproxy
-  ];
+  ] ++ lib.optional hyprEnabled hyprusePkg;
+
+  # Skill de hypruse (le enseña a OpenCode el flujo desktop-first y las
+  # reglas de seguridad; el paquete también expone los mismos verbos).
+  home.file.".config/opencode/skills/hypruse" = lib.mkIf hyprEnabled {
+    source = hypruseSkill;
+  };
 
   # Tono de notificacion (el mismo que Caelestia usa para kitty). El archivo
   # queda en una ruta estable para que la config de OpenCode no dependa de un

@@ -20,6 +20,26 @@
         "type": "github"
       }
     },
+    "hypruse": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796062436,
+        "narHash": "sha256-CL+dx8qHLCRhf4jU96wAoIBbPr60ZZ2KdkY9TahTdpw=",
+        "owner": "IlyasKhallouki",
+        "repo": "hypruse",
+        "rev": "080aa35e199fd5c0f46c631af3a5d081c65c7139",
+        "type": "github"
+      },
+      "original": {
+        "owner": "IlyasKhallouki",
+        "repo": "hypruse",
+        "type": "github"
+      }
+    },
     "kicad-spice-library": {
       "flake": false,
       "locked": {
@@ -52,6 +72,7 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
+        "hypruse": "hypruse",
         "kicad-spice-library": "kicad-spice-library",
         "nixpkgs": "nixpkgs"
       }

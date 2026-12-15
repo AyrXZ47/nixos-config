@@ -20,6 +20,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Computer use para Hyprland: MCP + verbos de shell (desktop, screenshot,
+    # pointer, keyboard, ui/click_ui, hypr, launch, sequence). Trae flake
+    # propio y empaqueta Python puro con dependencias de nixpkgs. Solo se
+    # usa en hosts con Hyprland (opencode.nix lo gatea por osConfig).
+    hypruse = {
+      url = "github:IlyasKhallouki/hypruse";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Librería comunitaria de ~50k modelos SPICE (transistores, opamps, diodos,
     # lógica digital, manufacturas...). Se distribuye a todos los hosts como
     # pkgs.kicad-spice-library (overlay spiceLibraryOverlay, ver abajo) e
@@ -43,9 +52,10 @@
   };
 
   outputs =
-    { nixpkgs, home-manager, kicad-spice-library, ... }:
+    { nixpkgs, home-manager, kicad-spice-library, hypruse, ... }:
     let
       system = "x86_64-linux";
+      hyprusePkg = hypruse.packages.${system}.default;
       # Backend del portal RemoteDesktop para el remote input de KDE Connect en Hyprland.
       # kdeconnect (Wayland) inyecta teclado/raton via org.freedesktop.portal.RemoteDesktop
       # y ni wlr, gtk ni hyprland implementan esa interfaz; este shim la expone y reenvia
@@ -998,7 +1008,10 @@ import qs.services' \
               # para calcular el ancho de su caja con el largo de {host-name}.
               # El prefijo nixos- lo agrega mkHost porque el attr del flake es
               # "laptop"/"pc"/... y networking.hostName es nixos-<attr>.
-              extraSpecialArgs = { hostName = "nixos-${hostName}"; };
+              extraSpecialArgs = {
+                hostName = "nixos-${hostName}";
+                inherit hyprusePkg;
+              };
               users.yovick = import ./home/default.nix;
             };
           }

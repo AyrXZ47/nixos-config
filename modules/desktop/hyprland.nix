@@ -24,6 +24,11 @@ in
     # laptop, donde el dconf tenia residuos de una sesion GNOME.
     programs.dconf.enable = true;
 
+    # Bus AT-SPI para apps GTK/Qt: lo usan hypruse ui/click_ui y el modo
+    # background (click por nombre de control). Sin esto el módulo desactiva
+    # la accesibilidad (NO_AT_BRIDGE=1, GTK_A11Y=none) y solo queda visión.
+    services.gnome.at-spi2-core.enable = true;
+
     home-manager.users.yovick = {
       imports = [ ./hyprland-home.nix ];
       # Fuente de verdad del dark mode para el portal y libadwaita. GTK3 y Qt
