@@ -221,9 +221,36 @@ in
       -- Botón central + mover = scroll (estilo trackpoint), nativo de libinput.
       -- Reemplaza a wayland-wheeltani (que grababa el dispositivo y no
       -- funcionaba). El dongle 2.4G expone dos nodos de puntero; se cubren
-      -- ambos (los que no matcheen se ignoran).
-      hl.device({ name = "2.4g-dongle-1", scroll_method = "on_button_down", scroll_button = 2 })
-      hl.device({ name = "2.4g-mouse", scroll_method = "on_button_down", scroll_button = 2 })
+      -- ambos (los que no matcheen se ignoran). El M4000 (Gamecraft Krypton)
+      -- por Bluetooth se llama `m4000-bt1-mouse` en Hyprland.
+      local autoscroll_mice = { "2.4g-dongle-1", "2.4g-mouse", "m4000-bt1-mouse" }
+      for _, name in ipairs(autoscroll_mice) do
+        hl.device({ name = name, scroll_method = "on_button_down", scroll_button = 2 })
+      end
+      -- En juegos (fullscreen, Steam/Proton o gamescope) el botón central se
+      -- libera como clic normal; al volver al escritorio se restaura el
+      -- autoscroll. Se recalcula con cada cambio de foco/fullscreen/cierre y
+      -- tras recargar la config.
+      local function is_game_window(w)
+        if not w then
+          return false
+        end
+        if (w.fullscreen or 0) ~= 0 then
+          return true
+        end
+        local class = w.class or ""
+        return class:match("^steam_app_") ~= nil or class == "gamescope"
+      end
+      local function apply_mouse_scroll_mode()
+        local method = is_game_window(hl.get_active_window()) and "" or "on_button_down"
+        for _, name in ipairs(autoscroll_mice) do
+          hl.device({ name = name, scroll_method = method, scroll_button = 2 })
+        end
+      end
+      hl.on("window.active", apply_mouse_scroll_mode)
+      hl.on("window.fullscreen", apply_mouse_scroll_mode)
+      hl.on("window.close", apply_mouse_scroll_mode)
+      hl.on("config.reloaded", apply_mouse_scroll_mode)
       -- Touchpad desactivado por defecto (el user no lo usa; el trackpoint va
       -- por su propio dispositivo, no se toca). Toggle con SUPER+G con
       -- notificacion (no SUPER+B: ese es el toggle-frost del blur).
