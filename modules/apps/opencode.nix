@@ -178,7 +178,7 @@ let
           qwen4 = {
             name = "Qwen4 35B-A3B (Heretic v3)";
             limit = {
-              context = 32768;
+              context = 65536;
               output = 8192;
             };
           };

@@ -330,12 +330,23 @@
       # `-rea off`: el modelo razona por defecto y a 20 tok/s eso son minutos
       # de espera para una respuesta trivial. Para preguntas difíciles:
       # `qwen4 -rea on` (y subir max_tokens, el card recomienda >= 12288).
+      #
+      # Contexto: el modelo entrena 1M, pero el KV vive en la GPU (atención
+      # offloaded) y ahí manda la VRAM, no los 62 GB de RAM. Medido acá:
+      # 32k f16 = 5.79 GB, 64k f16 = 6.55, 128k f16 = 8.48 (desborda),
+      # 64k q8_0 = 5.88 y 128k q8_0 = 7.02, ambos a la misma velocidad.
+      # De ahí el default 64k con KV q8_0: el doble de ventana al mismo costo
+      # que 32k en f16. Mandar el KV a RAM (--no-kv-offload) para llegar a
+      # 128k deja 3 tok/s; no vale la pena.
+      # El cuello real no es la ventana sino el prompt: 65 tok/s = 8 min para
+      # llenar 32k, 17 min para 64k.
       qwen4() {
         local DIR="$HOME/models/qwen4-35b-a3b-heretic-v3"
         local MODEL="$DIR/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf"
         [[ -s "$MODEL" ]] || { bajar-qwen4 || return 1; }
         llama-server -m "$MODEL" -a qwen4 \
-          --host 127.0.0.1 --port 11435 --no-webui --jinja -c 32768 -fa on -rea off \
+          --host 127.0.0.1 --port 11435 --no-webui --jinja -c 65536 \
+          -ctk q8_0 -ctv q8_0 -fa on -rea off \
           -ngl 99 -ncmoe 40 -ot 'per_layer_token_embd=CPU' \
           --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 "$@"
       }

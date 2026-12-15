@@ -538,6 +538,15 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
   spends minutes on a trivial answer; `qwen4 -rea on` turns it back on (then
   raise `max_tokens`, the model card suggests 12288).
 
+  Context window: trained on 1M tokens, served as **64k** with `q8_0` KV
+  cache (`-c 65536 -ctk q8_0 -ctv q8_0`). The KV lives in VRAM because
+  attention is offloaded, so context is bounded by the 8 GB card, not by the
+  62 GB of RAM. Measured: 32k f16 = 5.79 GB, 64k f16 = 6.55, 128k f16 = 8.48
+  (spills), 64k q8_0 = 5.88 and 128k q8_0 = 7.02, same speed — hence the
+  default doubling of 32k at the same VRAM cost. Moving KV to RAM
+  (`--no-kv-offload`) to reach 128k drops decode to 3 tok/s. The real wall is
+  prompt ingestion at 65 tok/s: 8 min to fill 32k, 17 min for 64k.
+
   Clients, all pointing at `http://127.0.0.1:11435/v1` (start `qwen4` first;
   nothing listens until you do):
   - **Obsidian (LLM Hub)**: already configured as local LLM "vLLM" →
