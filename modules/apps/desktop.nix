@@ -51,14 +51,51 @@
       fi
     '';
 
-    # KDE Connect: sembrar notificaciones SOLO entre NixOS y Android. Entre
-    # pc y laptop no viajan en ninguna direccion (son contextos independientes).
+    # WhatsApp en Ferdium: el webview reproduce su propio sonido de notificación
+    # (el de la PWA) además del high.wav de Caelestia al llegar la notificación
+    # de Ferdium. Se mutea el audio del webview de la receta whatsapp; las
+    # notificaciones siguen saliendo por Ferdium porque no dependen del audio.
+    # webFrame.setAudioMuted se reafirma cada segundo porque Ferdium puede
+    # pisar audioMuted al recargar los ajustes de silencio.
+    xdg.configFile."Ferdium/recipes/whatsapp/user.js".text = ''
+      module.exports = () => {
+        const mute = () => {
+          try {
+            const { webFrame } = require("electron");
+            if (typeof webFrame.setAudioMuted === "function") {
+              webFrame.setAudioMuted(true);
+              return true;
+            }
+          } catch (error) {
+            console.warn("[Ferdium/whatsapp] no se pudo mutear el audio", error);
+          }
+          return false;
+        };
+        if (!mute()) {
+          try {
+            HTMLMediaElement.prototype.play = () => Promise.resolve();
+          } catch (error) {
+            console.warn("[Ferdium/whatsapp] fallo el fallback de audio", error);
+          }
+        }
+        setInterval(mute, 1000);
+      };
+    '';
+
+    # KDE Connect: Android -> PC activo en phone/tablet (reenviar las
+    # novedades del telefono que no pasan por Ferdium); PC -> Android limitado
+    # a kitty (comandos largos): todo lo demas (Ferdium, capturas, hyprland,
+    # scripts...) se queda en la PC y no genera eco en el telefono. Entre pc y
+    # laptop no viaja nada (son contextos independientes).
+    #
     # La config es por device-id y la escribe kdeconnectd; se recorre
     # ~/.config/kdeconnect/<id>/ en cada activacion y se mira el `type` del
-    # peer en trusted_devices: phone/tablet habilitan send+receive; desktop
-    # deshabilita ambos. `rm` del config del plugin borra la lista
-    # `[applications]` (apps silenciadas/blacklist): al quedar vacia, cada app
-    # nueva se agrega activa y se manda todo.
+    # peer en trusted_devices. El plugin sendnotifications filtra por la lista
+    # `[applications]` (NotifyingApplication serializado en QDataStream): las
+    # apps ausentes se agregan activas por el propio plugin, asi que se
+    # siembran las conocidas con active=false y solo kitty active=true. Si
+    # aparece una app nueva, el siguiente switch la desactiva (ademas se puede
+    # destildar desde la configuracion de KDE Connect).
     # Falta el lado Android (no se puede seedear desde NixOS): permiso de
     # acceso a notificaciones + plugin "Notifications" activo + excluir la app
     # de la optimizacion de bateria.
@@ -78,21 +115,126 @@
           esac
           cfg="$d/kdeconnect_sendnotifications/config"
           mkdir -p "$d/kdeconnect_sendnotifications"
-          rm -f "$cfg"
           ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
             --file "$d/config" --group Plugins \
             --key kdeconnect_sendnotificationsEnabled --type bool "$send"
           ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
             --file "$d/config" --group Plugins \
             --key kdeconnect_notificationsEnabled --type bool "$recv"
-          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
-            --file "$cfg" --group General --key generalPersistent --type bool false
-          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
-            --file "$cfg" --group General --key generalIncludeBody --type bool true
-          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
-            --file "$cfg" --group General --key generalSynchronizeIcons --type bool true
-          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
-            --file "$cfg" --group General --key generalUrgency --type int 0
+          ${pkgs.python3}/bin/python3 - "$cfg" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+allow = {"kitty"}
+known = {
+    "Ferdium", "Hyprshot", "kitty", "KDE Connect", "hyprland", "blueman",
+    "caelestia-cli", "caelestia-shell", "notify-send", "present", "Brave",
+    "Obsidian", "Steam", "opencode",
+}
+
+def unescape(s):
+    out = bytearray()
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            n = s[i + 1]
+            if n == "x":
+                m = re.match(r"[0-9a-fA-F]{1,2}", s[i + 2:])
+                if m:
+                    out.append(int(m.group(0), 16))
+                    i += 2 + len(m.group(0))
+                    continue
+            if n in "01234567":
+                m = re.match(r"[0-7]{1,3}", s[i + 1:])
+                out.append(int(m.group(0), 8))
+                i += 1 + len(m.group(0))
+                continue
+            if n == "n":
+                out.append(10); i += 2; continue
+            if n == "t":
+                out.append(9); i += 2; continue
+            if n == "r":
+                out.append(13); i += 2; continue
+            if n == "\\":
+                out.append(92); i += 2; continue
+        out.append(ord(c)); i += 1
+    return bytes(out)
+
+def escape(data):
+    out = []
+    for b in data:
+        if b == 0:
+            out.append("\\0")
+        elif b == 92:
+            out.append("\\\\")
+        elif b == 10:
+            out.append("\\n")
+        elif b == 13:
+            out.append("\\r")
+        elif b == 9:
+            out.append("\\t")
+        elif 32 <= b < 127:
+            out.append(chr(b))
+        else:
+            out.append(f"\\x{b:x}")
+    return "".join(out)
+
+def qstring(s, null_if_empty=False):
+    if not s:
+        return b"\xff\xff\xff\xff" if null_if_empty else b"\x00\x00\x00\x00"
+    data = s.encode("utf-16-be")
+    return len(data).to_bytes(4, "big") + data
+
+def encode_app(name, active):
+    raw = bytearray(b"@Variant(")
+    raw += b"\x00\x00\x00\x7f"
+    cls = b"NotifyingApplication\x00"
+    raw += len(cls).to_bytes(4, "big") + cls
+    raw += qstring(name)
+    raw += qstring("")
+    raw += b"\x01" if active else b"\x00"
+    raw += qstring("", null_if_empty=True)
+    raw += b")"
+    return escape(bytes(raw))
+
+names = set(known)
+if path.exists():
+    text = path.read_text()
+    for line in text.splitlines():
+        if "\\value=@Variant(" not in line:
+            continue
+        raw = unescape(line.split("=", 1)[1])
+        marker = b"NotifyingApplication\x00"
+        pos = raw.find(marker)
+        if pos < 0:
+            continue
+        pos += len(marker)
+        if pos + 4 > len(raw):
+            continue
+        n = int.from_bytes(raw[pos:pos + 4], "big")
+        if n == 0xffffffff or n == 0 or pos + 4 + n > len(raw):
+            continue
+        name = raw[pos + 4:pos + 4 + n].decode("utf-16-be", "replace")
+        if name:
+            names.add(name)
+
+lines = [
+    "[General]",
+    "generalIncludeBody=true",
+    "generalPersistent=false",
+    "generalSynchronizeIcons=true",
+    "generalUrgency=0",
+    "",
+    "[applications]",
+]
+for idx, name in enumerate(sorted(names, key=str.lower), 1):
+    lines.append(f"{idx}\\value={encode_app(name, name in allow)}")
+lines.append(f"size={len(names)}")
+path.write_text("\n".join(lines) + "\n")
+PY
         done
         systemctl --user try-restart app-org.kde.kdeconnect.daemon-autostart.service >/dev/null 2>&1 || true
       fi
