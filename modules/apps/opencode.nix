@@ -278,25 +278,14 @@ let
       paste = "compact";
       image_preview = true;
     };
-    # Sonido propio de OpenCode: el mismo low.wav que usa Caelestia para kitty
-    # (se enlaza en ~/.config/opencode/sounds/low.wav para no depender de un
-    # store path GC-able). notifications=false: el aviso de escritorio de
-    # OpenCode viajaria por OSC 99 a kitty -> Caelestia y sonaria low.wav dos
-    # veces; el tono de miniaudio suena siempre, con foco o no.
+    # Aviso de escritorio de OpenCode activo: sale por OSC 99 a kitty ->
+    # Caelestia, que lo pinta como notificacion y reproduce low.wav (app kitty/
+    # opencode en el clasificador). El sonido propio de miniaudio se apaga para
+    # no duplicar el tono.
     attention = {
-      notifications = false;
-      sound = true;
+      notifications = true;
+      sound = false;
       volume = 1;
-      sounds = let
-        low = "${config.home.homeDirectory}/.config/opencode/sounds/low.wav";
-      in {
-        default = low;
-        done = low;
-        subagent_done = low;
-        question = low;
-        permission = low;
-        error = low;
-      };
     };
     highlights = true;
     terminal = {
