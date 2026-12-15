@@ -455,6 +455,77 @@ PYEOF
             'return Colours.palette.m3surface;' \
             'return Colours.tPalette.m3surfaceContainer;'
 
+            # Todo toast interno de Caelestia (Toaster, QML o C++: game mode,
+            # bateria, audio, VPN, ...) se espeja en Notifs.qml y se cierra el
+            # Toast original. El stack flotante Toasts.Toasts queda vacio para
+            # que nunca se pinte una tarjeta fuera del marco de Caelestia.
+            substituteInPlace modules/drawers/Panels.qml \
+              --replace-fail \
+            '    Toasts.Toasts {
+        id: toasts
+
+        anchors.top: notifications.bottom
+        anchors.right: parent.right
+        anchors.margins: Tokens.padding.medium
+    }' \
+            '    Item {
+        id: toasts
+
+        visible: false
+    }'
+
+            # Todas las notificaciones internas pasan por el mismo renderer que
+            # las externas: al aparecer un Toast de Toaster se crea un NotifData
+            # equivalente (frame de Notification.qml, historial, DND y
+            # fullscreen) y se cierra el Toast original.
+            substituteInPlace services/Notifs.qml \
+              --replace-fail \
+            '    FileView {
+        id: storage' \
+            '    property bool mirroringToasts: false
+
+    function mirrorToasts(): void {
+        if (root.mirroringToasts)
+            return;
+        root.mirroringToasts = true;
+        const pending = [];
+        for (const toast of Toaster.toasts) {
+            if (!toast.closed)
+                pending.push(toast);
+        }
+        for (const toast of pending) {
+            const urgent = toast.type === Toast.Warning || toast.type === Toast.Error;
+            const comp = notifComp.createObject(root, {
+                popup: root.shouldShowPopup(),
+                summary: toast.title,
+                body: toast.message,
+                appName: "Caelestia",
+                appIcon: "",
+                image: "",
+                urgency: urgent ? NotificationUrgency.Critical : NotificationUrgency.Normal,
+                expireTimeout: toast.timeout,
+                hints: ({}),
+                actions: []
+            });
+            root.list = [comp, ...root.list];
+            toast.close();
+        }
+        root.mirroringToasts = false;
+    }
+
+    Connections {
+        target: Toaster
+
+        function onToastsChanged(): void {
+            root.mirrorToasts();
+        }
+    }
+
+    Component.onCompleted: root.mirrorToasts()
+
+    FileView {
+        id: storage'
+
             # Sonido de notificaciones: Caelestia no reproduce nada al recibir
             # una notificacion externa (WhatsApp, correo, kitty...). El tono va
             # por app, no por urgencia: kitty (y OpenCode, que llega por OSC 99

@@ -729,16 +729,22 @@ in
         # trabajo/escritorio que levanta time-to-work y deja Steam/juegos/
         # Proton/Wine/gamescope/qpwgraph intactos (qpwgraph enruta el audio a
         # todas las bocinas, tambien con Steam); pausa el wallpaper mpvpaper
-        # para no gastar GPU decodificando video durante el juego.
+        # con un flag que mpvpaper-autopause.sh respeta, para que no lo
+        # reanude al cerrar las ventanas, y asi no gasta GPU durante el juego.
         set -euo pipefail
         mode="''${1:-on}"
         pause="$HOME/.config/hypr/scripts/mpvpaper-pause.sh"
+        flag="/run/user/$(id -u)/mpvpaper-game-mode"
         case "$mode" in
           off)
+            rm -f "$flag"
             "$pause" off >/dev/null 2>&1 || true
             exit 0
             ;;
-          on) ;;
+          on)
+            : > "$flag"
+            "$pause" on >/dev/null 2>&1 || true
+            ;;
           *) exit 2 ;;
         esac
 
@@ -751,8 +757,6 @@ in
           [ "$pid" = "$$" ] && continue
           kill -TERM "$pid" 2>/dev/null || true
         done
-
-        "$pause" on >/dev/null 2>&1 || true
 
         if [ "''${#pids[@]}" -gt 0 ]; then
           for _ in $(seq 1 50); do
@@ -1044,8 +1048,9 @@ in
     };
     # Auto-pause del wallpaper: mpvpaper decodifica/pinta aunque una ventana
     # opaca lo tape. Con las apps ya sólidas no queda nada que ver a través de
-    # ellas, así que se pausa si hay batería o si el workspace activo tiene
-    # alguna ventana mapeada (incluye pinned y el especial visible).
+    # ellas, así que se pausa si hay batería, si el workspace activo tiene
+    # alguna ventana mapeada (incluye pinned y el especial visible) o si game
+    # mode dejó el flag /run/user/$UID/mpvpaper-game-mode.
     # Event-driven: escucha el socket2 de Hyprland (openwindow, closewindow,
     # workspace, fullscreen, ...) y re-evalúa en cada cambio. La batería no
     # emite eventos sin udev, así que se revisa cada 30 s; si el socket2 no
@@ -1058,7 +1063,11 @@ in
         import glob, json, os, select, socket, subprocess, time
 
         SOCK = f"/run/user/{os.getuid()}/mpvpaper.sock"
+        PAUSE_FLAG = f"/run/user/{os.getuid()}/mpvpaper-game-mode"
         HYPR_RUNTIME = f"/run/user/{os.getuid()}/hypr"
+
+        def game_mode():
+            return os.path.exists(PAUSE_FLAG)
         # Eventos que pueden cambiar si hay una ventana tapando el fondo.
         EVENTS = {
             "openwindow", "closewindow", "movewindow", "workspace",
@@ -1117,7 +1126,7 @@ in
             return False
 
         def apply():
-            want = on_battery() or covered()
+            want = on_battery() or covered() or game_mode()
             try:
                 s = socket.socket(socket.AF_UNIX)
                 s.connect(SOCK)
@@ -2061,7 +2070,7 @@ input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
         done
         if [ "$locked" != "true" ]; then
           logger -t hypr-lock "no se pudo bloquear la sesion"
-          hyprctl notify 3 10000 0 "No se pudo bloquear: reinicia el shell (caelestia-restart.sh)" >/dev/null 2>&1 || true
+          notify-send -a caelestia-shell -u critical -t 10000 "No se pudo bloquear la sesión" "Reinicia el shell (caelestia-restart.sh)" >/dev/null 2>&1 || true
           [ -x "$HOME/.config/hypr/scripts/openrgb-lock-after" ] && "$HOME/.config/hypr/scripts/openrgb-lock-after"
           exit 1
         fi
