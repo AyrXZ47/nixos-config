@@ -720,6 +720,55 @@ in
   xdg.configFile."cliphist/config".text = "max-items 20\n";
 
   xdg.configFile = {
+    "hypr/scripts/game-mode.sh" = {
+      executable = true;
+      text = ''
+        #!/usr/bin/env bash
+        # Complemento del GameMode de Caelestia: al entrar cierra de forma
+        # ordenada (SIGTERM, sin SIGKILL, esperando hasta 5s) las apps de
+        # trabajo/escritorio que levanta time-to-work y deja Steam/juegos/
+        # Proton/Wine/gamescope/OBS intactos; pausa el wallpaper mpvpaper para
+        # no gastar GPU decodificando video durante el juego.
+        set -euo pipefail
+        mode="''${1:-on}"
+        pause="$HOME/.config/hypr/scripts/mpvpaper-pause.sh"
+        case "$mode" in
+          off)
+            "$pause" off >/dev/null 2>&1 || true
+            exit 0
+            ;;
+          on) ;;
+          *) exit 2 ;;
+        esac
+
+        close_re='^(ferdium|brave-browser|md\.obsidian\.Obsidian|org\.mixxx\.Mixxx|org\.kde\.dolphin|kitty|qpwgraph|org\.keepassxc\.KeePassXC)$'
+        mapfile -t pids < <(hyprctl clients -j | ${pkgs.jq}/bin/jq -r --arg re "$close_re" '
+          [ .[] | select((.class // "") | test($re; "i")) | .pid ] | unique[]')
+
+        for pid in "''${pids[@]}"; do
+          [ -n "$pid" ] || continue
+          [ "$pid" = "$$" ] && continue
+          kill -TERM "$pid" 2>/dev/null || true
+        done
+
+        "$pause" on >/dev/null 2>&1 || true
+
+        if [ "''${#pids[@]}" -gt 0 ]; then
+          for _ in $(seq 1 50); do
+            alive=0
+            for pid in "''${pids[@]}"; do
+              if kill -0 "$pid" 2>/dev/null; then
+                alive=1
+                break
+              fi
+            done
+            [ "$alive" -eq 0 ] && break
+            sleep 0.1
+          done
+        fi
+      '';
+    };
+
     "hypr/scripts/time-to-work.sh" = {
       executable = true;
       text = ''

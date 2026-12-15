@@ -476,6 +476,23 @@ PYEOF
                 Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", sound]);
             }'
 
+            # Game mode agresivo: ademas de apagar animaciones/blur/gaps/sombras
+            # en Hyprland, ejecuta el script que cierra ordenadamente las apps
+            # de trabajo y pausa el wallpaper para liberar RAM/VRAM.
+            substituteInPlace services/GameMode.qml \
+              --replace-fail \
+            '        if (enabled) {
+            setDynamicConfs();' \
+            '        if (enabled) {
+            Quickshell.execDetached(["/home/yovick/.config/hypr/scripts/game-mode.sh", "on"]);
+            setDynamicConfs();' \
+              --replace-fail \
+            '        } else {
+            Hypr.extras.message("reload");' \
+            '        } else {
+            Quickshell.execDetached(["/home/yovick/.config/hypr/scripts/game-mode.sh", "off"]);
+            Hypr.extras.message("reload");'
+
             # Toasts internos de bateria con sonido: avisos de nivel bajo,
             # hibernacion inminente y cargador conectado/desconectado. El resto
             # de toasts internos de Caelestia (DND, game mode, layout, caps/num,
