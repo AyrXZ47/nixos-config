@@ -51,34 +51,102 @@
       fi
     '';
 
-    # WhatsApp en Ferdium: el webview reproduce su propio sonido de notificación
-    # (el de la PWA) además del high.wav de Caelestia al llegar la notificación
-    # de Ferdium. Se mutea el audio del webview de la receta whatsapp; las
-    # notificaciones siguen saliendo por Ferdium porque no dependen del audio.
-    # webFrame.setAudioMuted se reafirma cada segundo porque Ferdium puede
-    # pisar audioMuted al recargar los ajustes de silencio.
+    # WhatsApp en Ferdium: el webview reproduce su propio tono de notificación
+    # (assets estáticos de static.whatsapp.net: el mp3 "notification" y el m4a
+    # "send_message") además del high.wav de Caelestia al llegar la
+    # notificación de Ferdium. No se mutea el webview entero (eso silenciaba
+    # notas de voz y llamadas): solo se bloquean esos audios estáticos de
+    # sonido de WhatsApp; los audios de mensajes/notas de voz usan blob: y
+    # siguen sonando. Las llamadas entrantes se detectan por su UI y se
+    # reemplazan por el ringtone del repo.
+    home.file.".local/share/sounds/cyberpunk_ringtone.mp3".source =
+      ../../assets/sounds/cyberpunk_ringtone.mp3;
+
     xdg.configFile."Ferdium/recipes/whatsapp/user.js".text = ''
       module.exports = () => {
-        const mute = () => {
-          try {
-            const { webFrame } = require("electron");
-            if (typeof webFrame.setAudioMuted === "function") {
-              webFrame.setAudioMuted(true);
-              return true;
-            }
-          } catch (error) {
-            console.warn("[Ferdium/whatsapp] no se pudo mutear el audio", error);
-          }
-          return false;
+        const fs = require("fs");
+        const ringtonePath = "/home/yovick/.local/share/sounds/cyberpunk_ringtone.mp3";
+        const origPlay = HTMLMediaElement.prototype.play;
+        const staticSound =
+          /^https:\/\/static\.whatsapp\.net\/rsrc\.php\/.*\.(?:mp3|m4a|ogg|wav)(?:\?|$)/i;
+
+        HTMLMediaElement.prototype.play = function (...args) {
+          const src = this.currentSrc || this.src || "";
+          if (!this.__ferdiumCallRingtone && staticSound.test(src))
+            return Promise.resolve();
+          return origPlay.apply(this, args);
         };
-        if (!mute()) {
+
+        let ringtone = null;
+        let callActive = false;
+        const isVisible = el =>
+          !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+        const incomingCallSelectors = [
+          '[data-testid="call-screen"]',
+          '[data-testid*="call"][data-testid*="incoming"]',
+          '[data-testid="accept-call"]',
+          '[data-testid="reject-call"]',
+          '[aria-label*="Accept call" i]',
+          '[aria-label*="Answer" i]',
+          '[aria-label*="Contestar" i]',
+          '[aria-label*="Responder" i]',
+          '[aria-label*="Aceptar llamada" i]',
+          '[aria-label*="Rechazar llamada" i]',
+        ];
+        const hasIncomingCall = () =>
+          incomingCallSelectors.some(sel => {
+            try {
+              return [...document.querySelectorAll(sel)].some(isVisible);
+            } catch (error) {
+              return false;
+            }
+          });
+
+        const startRingtone = () => {
+          if (callActive)
+            return;
+          callActive = true;
           try {
-            HTMLMediaElement.prototype.play = () => Promise.resolve();
+            const data = fs.readFileSync(ringtonePath);
+            const url = URL.createObjectURL(new Blob([data], { type: "audio/mpeg" }));
+            ringtone = new Audio(url);
+            ringtone.__ferdiumCallRingtone = true;
+            ringtone.loop = true;
+            ringtone.volume = 1;
+            origPlay.call(ringtone).catch(() => {});
           } catch (error) {
-            console.warn("[Ferdium/whatsapp] fallo el fallback de audio", error);
+            console.warn("[Ferdium/whatsapp] no se pudo reproducir el ringtone", error);
           }
+        };
+        const stopRingtone = () => {
+          if (!callActive)
+            return;
+          callActive = false;
+          if (ringtone) {
+            try {
+              ringtone.pause();
+              ringtone.currentTime = 0;
+            } catch (error) {}
+            ringtone = null;
+          }
+        };
+        const checkCall = () => {
+          if (hasIncomingCall())
+            startRingtone();
+          else
+            stopRingtone();
+        };
+
+        setInterval(checkCall, 1000);
+        if (document.documentElement) {
+          new MutationObserver(checkCall).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["aria-label", "data-testid", "class", "style"],
+          });
         }
-        setInterval(mute, 1000);
+        checkCall();
       };
     '';
 
