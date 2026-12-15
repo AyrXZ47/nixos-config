@@ -24,7 +24,6 @@ let
     slurp
     grim
     swappy
-    gpu-screen-recorder
     dart-sass
     cliphist
   ];
@@ -719,6 +718,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Grabación de Caelestia (gpu-screen-recorder): el módulo de NixOS instala
+    # el wrapper con setcap cap_sys_admin+ep para gsr-kms-server. Sin eso el
+    # binary intenta pedir root por pkexec (y muere con exit 127 en Wayland).
+    programs.gpu-screen-recorder.enable = true;
+
     # Caelestia no está en nixpkgs como módulo de NixOS ni en Home Manager
     # upstream: se instala el paquete (con el CLI embebido) y la config estática
     # va por xdg.configFile de Home Manager.
