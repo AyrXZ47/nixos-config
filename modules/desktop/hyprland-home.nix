@@ -222,10 +222,19 @@ in
       -- Reemplaza a wayland-wheeltani (que grababa el dispositivo y no
       -- funcionaba). El dongle 2.4G expone dos nodos de puntero; se cubren
       -- ambos (los que no matcheen se ignoran). El M4000 (Gamecraft Krypton)
-      -- por Bluetooth se llama `m4000-bt1-mouse` en Hyprland.
-      local autoscroll_mice = { "2.4g-dongle-1", "2.4g-mouse", "m4000-bt1-mouse" }
+      -- por Bluetooth se llama `m4000-bt1-mouse` en Hyprland. En la laptop el
+      -- TrackPoint es su propio dispositivo (Elan/Synaptics/IBM según BIOS):
+      -- los nombres inexistentes se ignoran. scroll_button = 274 (BTN_MIDDLE).
+      local autoscroll_mice = {
+        "2.4g-dongle-1",
+        "2.4g-mouse",
+        "m4000-bt1-mouse",
+        "tpps/2-elan-trackpoint",
+        "tpps/2-synaptics-trackpoint",
+        "tpps/2-ibm-trackpoint",
+      }
       for _, name in ipairs(autoscroll_mice) do
-        hl.device({ name = name, scroll_method = "on_button_down", scroll_button = 2 })
+        hl.device({ name = name, scroll_method = "on_button_down", scroll_button = 274 })
       end
       -- En juegos (fullscreen, Steam/Proton o gamescope) el botón central se
       -- libera como clic normal; al volver al escritorio se restaura el
@@ -244,7 +253,7 @@ in
       local function apply_mouse_scroll_mode()
         local method = is_game_window(hl.get_active_window()) and "" or "on_button_down"
         for _, name in ipairs(autoscroll_mice) do
-          hl.device({ name = name, scroll_method = method, scroll_button = 2 })
+          hl.device({ name = name, scroll_method = method, scroll_button = 274 })
         end
       end
       hl.on("window.active", apply_mouse_scroll_mode)
