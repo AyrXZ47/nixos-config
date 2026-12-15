@@ -101,6 +101,13 @@
     # de la optimizacion de bateria.
     home.activation.kdeconnectSeed = ''
       if [ -d "$HOME/.config/kdeconnect" ]; then
+        # La activación de Home Manager no trae XDG_RUNTIME_DIR: sin esto
+        # `systemctl --user` falla, el daemon viejo sigue vivo con su lista en
+        # memoria y al recibir una notificación reescribe la config pisando el
+        # seed. Se detiene ANTES de escribir y se arranca DESPUÉS.
+        export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        kc_systemctl() { ${pkgs.systemd}/bin/systemctl --user "$@"; }
+        kc_systemctl stop app-org.kde.kdeconnect.daemon-autostart.service >/dev/null 2>&1 || true
         for d in "$HOME"/.config/kdeconnect/*/; do
           [ -f "$d/config" ] || continue
           devid="$(basename "$d")"
@@ -236,7 +243,7 @@ lines.append(f"size={len(names)}")
 path.write_text("\n".join(lines) + "\n")
 PY
         done
-        systemctl --user try-restart app-org.kde.kdeconnect.daemon-autostart.service >/dev/null 2>&1 || true
+        kc_systemctl start app-org.kde.kdeconnect.daemon-autostart.service >/dev/null 2>&1 || true
       fi
     '';
   };
