@@ -448,10 +448,9 @@ PYEOF
             # Sonido de notificaciones: Caelestia no reproduce nada al recibir
             # una notificacion externa (WhatsApp, correo, kitty...). El tono va
             # por app, no por urgencia: kitty (y OpenCode, que llega por OSC 99
-            # a traves de kitty) y las capturas (Hyprshot; caelestia-cli solo
-            # cuando el summary es de screenshot, porque tambien usa esa app
-            # para esquemas/grabacion) -> low.wav; el resto (Ferdium, KDE
-            # Connect, scripts, ...) -> high.wav. Los WAV ya vienen normalizados
+            # a traves de kitty), Hyprshot, caelestia-cli, caelestia-shell y
+            # notify-send -> low.wav; el resto (Ferdium, KDE Connect,
+            # present, hyprland, ...) -> high.wav. Los WAV ya vienen normalizados
             # y en 4.0 (FL/FR/RL/RR). Volumen del stream 1.0: el master del sink
             # sigue aplicandose (no se ignora). DND sigue silenciando todo.
             substituteInPlace services/Notifs.qml \
@@ -462,11 +461,41 @@ PYEOF
             notif.tracked = true;
             if (!props.dnd) {
                 const app = (notif.appName ?? "").toLowerCase();
-                const summary = (notif.summary ?? "").toLowerCase();
-                const isScreenshot = app.includes("hyprshot") || (app.includes("caelestia-cli") && summary.includes("screenshot"));
-                const sound = app.includes("kitty") || app.includes("opencode") || isScreenshot ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
+                const low = app.includes("kitty") || app.includes("opencode") || app.includes("hyprshot") || app.includes("caelestia-cli") || app.includes("caelestia-shell") || app.includes("notify-send");
+                const sound = low ? "${notificationSounds}/low.wav" : "${notificationSounds}/high.wav";
                 Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", sound]);
             }'
+
+            # Toasts internos de bateria con sonido: avisos de nivel bajo,
+            # hibernacion inminente y cargador conectado/desconectado. El resto
+            # de toasts internos de Caelestia (DND, game mode, layout, caps/num,
+            # cambio de audio, VPN, now playing, ...) sigue en silencio.
+            substituteInPlace modules/BatteryMonitor.qml \
+              --replace-fail \
+            'import Caelestia.Services' \
+            'import Caelestia.Services
+import qs.services' \
+              --replace-fail \
+            '    property real lastPercentage: 100' \
+            '    property real lastPercentage: 100
+
+    function playSound(file: string): void {
+        if (Notifs.dnd)
+            return;
+        Quickshell.execDetached(["${prev.pipewire}/bin/pw-play", "--channel-map", "FL,FR,RL,RR", "--volume", "1.0", "${notificationSounds}/" + file]);
+    }' \
+              --replace-fail \
+            'Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning"))' \
+            'root.playSound("high.wav"); Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning"))' \
+              --replace-fail \
+            'Toaster.toast(Tr.tr("Hibernating in 5 seconds")' \
+            'root.playSound("high.wav"); Toaster.toast(Tr.tr("Hibernating in 5 seconds")' \
+              --replace-fail \
+            'Toaster.toast(Tr.tr("Charger unplugged")' \
+            'root.playSound("low.wav"); Toaster.toast(Tr.tr("Charger unplugged")' \
+              --replace-fail \
+            'Toaster.toast(Tr.tr("Charger plugged in")' \
+            'root.playSound("low.wav"); Toaster.toast(Tr.tr("Charger plugged in")'
 
             # Notificaciones con el mismo lenguaje visual que los toasts de
             # Caelestia (borde + Elevation). NO se tocan los margins del
