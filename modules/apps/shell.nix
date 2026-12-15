@@ -351,6 +351,16 @@
           --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 "$@"
       }
 
+      # Apaga el servidor de qwen4 y libera la VRAM, sin importar si se
+      # levantó en esta terminal o en otra (o con setsid). Con `qwen4` en
+      # primer plano alcanza Ctrl-C; esto es para cuando quedó colgado o
+      # arrancado desde otro lado.
+      qwen4-stop() {
+        local pid="$(ss -ltnpH 'sport = :11435' 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)"
+        if [ -z "$pid" ]; then echo "qwen4 no está corriendo"; return 0; fi
+        kill "$pid" && echo "qwen4 detenido (VRAM liberada)"
+      }
+
       # ONE-SHOT de actualización: flake update (TODOS los inputs) + check de
       # evaluación + build seco + switch, con guardas. Regla del repo: nunca
       # rebuild sin commit previo y nunca dejar trabajo sin commitear. Con el

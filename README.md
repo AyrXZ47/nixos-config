@@ -565,6 +565,10 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
 
 - `bajar-qwen4` — downloads (or resumes) that GGUF, 36 GB in two shards, to
   `~/models/qwen4-35b-a3b-heretic-v3`. `qwen4` calls it on first run.
+- `qwen4-stop` — kills whichever `llama-server` is listening on 11435 and
+  frees the ~5.9 GB of VRAM, even if it was started in another terminal or
+  detached with `setsid`. `Ctrl-C` works too when `qwen4` is in foreground.
+  Nothing restarts it on its own: it stays down until the next `qwen4`.
 - `narravoz <guion.md|txt> [voz]` — text to speech with Microsoft's neural
   voices via `edge-tts` (the Edge/Azure ones), default `es-MX-DaliaNeural`.
   A two-minute script takes about 3 s. The text is sent to Microsoft, so it is
