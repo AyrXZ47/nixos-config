@@ -893,6 +893,28 @@ import qs.services' \
       caelestiaCyberpunkSchemeOverlay = final: prev: {
         caelestia-cli = prev.caelestia-cli.overrideAttrs (old: {
           postInstall = (old.postInstall or "") + ''
+            # Grabar desde Caelestia/Quickshell: gpu-screen-recorder heredaba
+            # stdin/stdout/stderr del proceso `caelestia record` lanzado por el
+            # Process de Quickshell; al salir el CLI se cerraba el pipe y el
+            # recorder moria por SIGPIPE dejando un mp4 de 88 bytes (sin
+            # frames, invisible para el panel). Se desacoplan las stdio y se
+            # mata por PID exacto en stop/pause (pkill -f tambien podia matar
+            # otro proceso cuya cmdline contuviera el nombre).
+            rec=$(echo $out/lib/python*/site-packages/caelestia/subcommands/record.py)
+            substituteInPlace "$rec" \
+              --replace-fail \
+            '            subprocess.run(["pkill", "-USR2", "-f", RECORDER], stdout=subprocess.DEVNULL)' \
+            '            for pid in subprocess.run(["pidof", RECORDER], capture_output=True, text=True).stdout.split(): subprocess.run(["kill", "-USR2", pid])' \
+              --replace-fail \
+            '        proc = subprocess.Popen([RECORDER, *args, "-o", str(recording_path)], start_new_session=True)' \
+            '        proc = subprocess.Popen([RECORDER, *args, "-o", str(recording_path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)' \
+              --replace-fail \
+            '        subprocess.run(["pkill", "-f", RECORDER], stdout=subprocess.DEVNULL)' \
+            '        for pid in subprocess.run(["pidof", RECORDER], capture_output=True, text=True).stdout.split(): subprocess.run(["kill", "-TERM", pid])' \
+              --replace-fail \
+            '            "--action=watch=Watch",' \
+            '            "-t", "5000", "--action=watch=Watch",'
+
             scheme_dir=$(echo $out/lib/python*/site-packages/caelestia/data/schemes)
             mkdir -p $scheme_dir/cyberpunk/default
             cat > $scheme_dir/cyberpunk/default/dark.txt <<'SCHEME'
