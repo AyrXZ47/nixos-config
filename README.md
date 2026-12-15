@@ -241,6 +241,12 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   `desktop.nix`; el pairing es una vez por host con `browse pair`.
   DDG sigue siendo el camino barato para buscar; Browse queda para sitios con
   login, JS pesado o interacción real.
+- **REA (ingeniería inversa)**: `rea-agents` 7.1.0 se empaqueta en Nix en
+  `opencode.nix` (sin `npx` ni red en runtime) y se registra como MCP local
+  `rea` en todos los hosts, con la skill `reverse-engineer-anything` que trae
+  el paquete. Arranca y sirve sus 285 tools de fábrica; los motores externos
+  (Ghidra, IDA, Hopper, Kuna, JADX) no se instalan: los targets que los
+  requieren avisan hasta configurarlos.
 - **Pi pelado**: se instala `pkgs.pi-coding-agent` y nada más. `pi.nix` borra
   paquetes, extensions, agentes, chains, MCPs y restos de gentle-ai en cada
   switch; solo conserva `auth.json`, sesiones y el modelo por defecto.

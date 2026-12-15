@@ -37,6 +37,42 @@ let
     };
   };
 
+  # REA: MCP + CLI de ingeniería inversa (binarios, Electron/JS, .NET, webs,
+  # Android, firmware). El tarball npm trae dist y node_modules completos; se
+  # ejecuta directo con node (sin npx ni red en runtime). autoPatchelf fija los
+  # RPATH de los addons nativos linux-x64 (node-pty, lzma).
+  rea = pkgs.stdenvNoCC.mkDerivation rec {
+    pname = "rea-agents";
+    version = "7.1.0";
+
+    src = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/rea-agents/-/rea-agents-${version}.tgz";
+      hash = "sha512-hUVnKHWF5V2E6S8qFzNsCb80Zy4agVynuv1+4ZzHV0Wt8vVZx2M3OESjrOKORLi5fPYysCnWhAoz4mh+obBkFg==";
+    };
+
+    sourceRoot = "package";
+    nativeBuildInputs = [ pkgs.makeWrapper pkgs.autoPatchelfHook ];
+    buildInputs = [ pkgs.stdenv.cc.cc.lib ];
+    dontStrip = true;
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/lib/rea $out/bin
+      cp -r . $out/lib/rea/
+      makeWrapper ${pkgs.nodejs}/bin/node $out/bin/rea \
+        --add-flags "$out/lib/rea/scripts/rea.mjs"
+      ln -s rea $out/bin/rea-agents
+      runHook postInstall
+    '';
+
+    meta = with pkgs.lib; {
+      description = "Reverse engineer anything from your terminal or agent with one CLI and MCP server";
+      homepage = "https://github.com/morluto/rea";
+      license = licenses.mit;
+      mainProgram = "rea";
+    };
+  };
+
   # DuckDuckGo MCP: paquete Python real (0.1.2) en vez de `uvx` contra PyPI.
   # Dependencias en nixpkgs: beautifulsoup4, httpx y mcp[cli].
   duckduckgo-mcp = pkgs.python3Packages.buildPythonApplication rec {
@@ -183,6 +219,19 @@ let
             startup = 180000;
           };
         };
+        # Ingeniería inversa local (binarios, Electron/JS, .NET, webs, firmware).
+        # Node + script absolutos, como recomienda upstream (sin npx).
+        rea = {
+          type = "local";
+          command = [
+            "${pkgs.nodejs}/bin/node"
+            "${rea}/lib/rea/scripts/rea.mjs"
+            "mcp"
+          ];
+          timeout = {
+            startup = 120000;
+          };
+        };
       };
     };
   });
@@ -250,12 +299,16 @@ in
 {
   imports = [ ./opencode-skills.nix ];
 
-  home.packages = [ pkgs.opencode dotpm duckduckgo-mcp browse ];
+  home.packages = [ pkgs.opencode dotpm duckduckgo-mcp browse rea ];
 
   # Tono de notificacion (el mismo que Caelestia usa para kitty). El archivo
   # queda en una ruta estable para que la config de OpenCode no dependa de un
   # store path que el GC pueda llevarse.
   home.file.".config/opencode/sounds/low.wav".source = "${pkgs.caelestiaNotificationSounds}/low.wav";
+
+  # Workflow que upstream instala con `rea setup`; viaja dentro del paquete.
+  home.file.".config/opencode/skills/reverse-engineer-anything".source =
+    "${rea}/lib/rea/skills/reverse-engineer-anything";
 
   # Hindsight se retiro (2026-10-30): requeria Ollama para extraer hechos y no
   # sirve en laptop ni nix-on-droid. Se borra el runtime/config local y se
