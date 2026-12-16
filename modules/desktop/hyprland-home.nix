@@ -71,8 +71,9 @@ in
         -- esconder en el tray, sin matar el daemon.
         hl.exec_cmd("qpwgraph -m -a ${config.xdg.dataHome}/qpwgraph/AudioRules.qpwgraph")
         hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/wallpaper-set.sh")
-        -- Pausa/reanuda el wallpaper segun bateria y ventanas visibles (2s).
-        hl.exec_cmd("${config.xdg.configHome}/hypr/scripts/mpvpaper-autopause.sh")
+        -- Pausa/reanuda el wallpaper segun bateria/ventanas/game mode: servicio
+        -- systemd mpvpaper-autopause.service (no exec_cmd, para que un rebuild
+        -- reinicie el watcher y no quede corriendo el script viejo hasta relogin).
         hl.exec_cmd("wl-paste --type text --watch cliphist store")
         hl.exec_cmd("wl-paste --type image --watch cliphist store")
         hl.exec_cmd("${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1")
@@ -647,6 +648,26 @@ in
     };
     Install = { WantedBy = [ "graphical-session.target" ]; };
   };
+
+  # Watcher del wallpaper (mpvpaper). Service systemd en vez de exec_cmd de
+  # Hyprland: sd-switch lo reinicia en cada rebuild con el script nuevo (antes
+  # el proceso viejo quedaba hasta relogin), Restart=always lo levanta si muere
+  # y KillMode=process no mata al mpvpaper que haya lanzado el auto-respawn.
+  systemd.user.services.mpvpaper-autopause = {
+    Unit = {
+      Description = "Pausa/reanuda mpvpaper segun bateria, ventanas y game mode";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${config.xdg.configHome}/hypr/scripts/mpvpaper-autopause.sh";
+      Environment = [ "HYPRCTL=${config.wayland.windowManager.hyprland.package}/bin/hyprctl" ];
+      Restart = "always";
+      RestartSec = "1s";
+      KillMode = "process";
+    };
+    Install = { WantedBy = [ "graphical-session.target" ]; };
+  };
   # --- Remote input de KDE Connect (portal RemoteDesktop) ---
   # kdeconnect en Wayland inyecta teclado/raton llamando a org.freedesktop.portal.RemoteDesktop;
   # sin un backend que lo implemente ("Remote input" del celular no hace nada). wlr y gtk no lo
@@ -1072,6 +1093,7 @@ in
         SOCK = f"/run/user/{os.getuid()}/mpvpaper.sock"
         PAUSE_FLAG = f"/run/user/{os.getuid()}/mpvpaper-game-mode"
         HYPR_RUNTIME = f"/run/user/{os.getuid()}/hypr"
+        HYPRCTL = os.environ.get("HYPRCTL", "hyprctl")
         WALLPAPER_SCRIPT = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "caelestia-wallpaper.sh"
         )
@@ -1109,7 +1131,7 @@ in
             "monitorremoved",
         }
 
-        def hypr_socket2():
+        def hypr_signature():
             sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
             if not sig:
                 # session-watchdog.sh ya no existe: el dir vivo se descubre acá.
@@ -1120,6 +1142,12 @@ in
                     )
                 except (OSError, ValueError):
                     return None
+            return sig
+
+        def hypr_socket2():
+            sig = hypr_signature()
+            if not sig:
+                return None
             return os.path.join(HYPR_RUNTIME, sig, ".socket2.sock")
 
         def on_battery():
@@ -1134,12 +1162,31 @@ in
                     pass
             return False
 
+        def child_env():
+            env = os.environ.copy()
+            env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+            sig = hypr_signature()
+            if sig:
+                env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+            if not env.get("WAYLAND_DISPLAY"):
+                try:
+                    ways = sorted(
+                        n for n in os.listdir(env["XDG_RUNTIME_DIR"])
+                        if n.startswith("wayland-")
+                    )
+                    if ways:
+                        env["WAYLAND_DISPLAY"] = ways[0]
+                except OSError:
+                    pass
+            return env
+
         def covered():
+            env = child_env()
             try:
                 clients = json.loads(subprocess.check_output(
-                    ['hyprctl', '-j', 'clients'], stderr=subprocess.DEVNULL))
+                    [HYPRCTL, '-j', 'clients'], stderr=subprocess.DEVNULL, env=env))
                 monitors = json.loads(subprocess.check_output(
-                    ['hyprctl', '-j', 'monitors'], stderr=subprocess.DEVNULL))
+                    [HYPRCTL, '-j', 'monitors'], stderr=subprocess.DEVNULL, env=env))
             except Exception:
                 return False
             active = set()
@@ -1201,6 +1248,7 @@ in
                     [WALLPAPER_SCRIPT],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
+                    env=child_env(),
                     start_new_session=True,
                 )
             except OSError:
@@ -2728,6 +2776,21 @@ EOF
     rm -f "$HOME/.config/systemd/user/wallpaper-power-state.service" \
           "$HOME/.config/systemd/user/wallpaper-power-state.timer"
     rm -f "$HOME/.config/systemd/user/timers.target.wants/wallpaper-power-state.timer"
+  '';
+
+  # Migra/actualiza el watcher en cada switch sin esperar relogin: si venia de
+  # un exec_cmd de Hyprland que quedo huerfano con codigo viejo, lo mata y deja
+  # corriendo la unidad systemd con el script de la generacion nueva. Si el
+  # user systemd no esta vivo (activacion temprana del boot), no hace nada: la
+  # unidad arranca sola por graphical-session.target al iniciar sesion.
+  home.activation.mpvpaperAutopause = lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
+    if [ -S "/run/user/$(id -u)/bus" ]; then
+      runtime="/run/user/$(id -u)"
+      env XDG_RUNTIME_DIR="$runtime" ${pkgs.systemd}/bin/systemctl --user stop mpvpaper-autopause.service >/dev/null 2>&1 || true
+      ${pkgs.procps}/bin/pkill -f '/hypr/scripts/mpvpaper-autopause\.sh' >/dev/null 2>&1 || true
+      env XDG_RUNTIME_DIR="$runtime" ${pkgs.systemd}/bin/systemctl --user daemon-reload >/dev/null 2>&1 || true
+      env XDG_RUNTIME_DIR="$runtime" ${pkgs.systemd}/bin/systemctl --user start mpvpaper-autopause.service >/dev/null 2>&1 || true
+    fi
   '';
 
   # Publica los wallpapers del repo (assets/wallpapers, store read-only) en
