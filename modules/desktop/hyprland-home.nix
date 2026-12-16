@@ -518,28 +518,19 @@ in
       hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
       hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
       hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true, repeating = true })
-      -- Brillo por los global shortcuts de Caelestia (panel interno + DDC/CI):
-      -- su servicio Brightness es quien pinta el OSD; brightness.sh se retiró.
+      -- Brillo por los global shortcuts de Caelestia (OSD + DDC/CI): las teclas
+      -- XF86MonBrightness*, SUPER+F11/F12 y la perilla con SUPER pasan por
+      -- services/Brightness.qml, parcheado en flake.nix (caelestia-shell):
+      -- el valor de software avanza por evento y un Process serializado aplica
+      -- solo el ultimo objetivo, en pasos de 5% (services.brightnessIncrement).
+      -- NO volver a un script directo ni agregar Timer/cola fija: el Timer de
+      -- 500 ms de upstream perdia ~9 de cada 10 eventos; ver README > Brillo.
       hl.bind("XF86MonBrightnessUp", hl.dsp.global("caelestia:brightnessUp"))
       hl.bind("XF86MonBrightnessDown", hl.dsp.global("caelestia:brightnessDown"))
       hl.bind("SUPER + F12", hl.dsp.global("caelestia:brightnessUp"))
       hl.bind("SUPER + F11", hl.dsp.global("caelestia:brightnessDown"))
-      -- Brillo: vuelve por los globales de Caelestia (pinta el OSD). El knob
-      -- apunta al device que elige brightnessctl; con el DDC del principal
-      -- roto (probe -17, ver hosts/pc/configuration.nix) solo mueve el que
-      -- si responde.
       hl.bind("SUPER + XF86AudioRaiseVolume", hl.dsp.global("caelestia:brightnessUp"))
       hl.bind("SUPER + XF86AudioLowerVolume", hl.dsp.global("caelestia:brightnessDown"))
-      -- ponytail: sin panel interno, el unico backlight es ddcci8 y CADA cambio
-      -- es una transaccion DDC/CI por i2c AUX: medidos 66 ms por write el
-      -- 2026-10-28 (10 writes encadenados = 653 ms, el driver los serializa;
-      -- la lectura en cambio es 1 ms porque el kernel la cachea). Con
-      -- `repeating = true` mantener la tecla encolaba ~15 writes por segundo y
-      -- el panel quedaba segundos atras: ESE era el "el brillo no responde al
-      -- toque". Sin repeat, un toque = un write = 66 ms.
-      -- Techo a subir si vuelve a molestar: coalescer (guardar el valor
-      -- objetivo y aplicar solo el ultimo cada ~80 ms) via shim de brightnessctl
-      -- o servicio propio, en vez de encolar un write por evento.
 
       -- Control de reproducción: Caelestia expone shortcuts globales de Hyprland
       -- (caelestia:media*) que van por MPRIS, así que SUPER+F7 pausa lo que sea
@@ -984,7 +975,8 @@ in
       '';
     };
 
-    # Coalescer del brillo para el knob (SUPER + perilla de volumen).
+    # (El coalescer del brillo vive en services/Brightness.qml de Caelestia,
+    # parcheado en flake.nix; ver README > Brillo.)
 
     # Escritorios numerados SOLO en el monitor principal; cada secundario recibe
     # un escritorio propio y vacio esperando que le arrastren una ventana (asi se

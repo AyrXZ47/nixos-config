@@ -65,7 +65,9 @@ En `modules/desktop/hyprland.nix`, `hyprland-home.nix`, `modules/apps/shell.nix`
    `caelestia-area-picker`. Caelestia aplica su propio layer rule para
    `caelestia-drawers` vía `Colours.reloadHyprRules()` (usa `hl.layer_rule` en
    Lua).
-3. `SUPER+F11/F12` brillo → `brightness.sh` (sigue válido).
+3. `SUPER+F11/F12`, `XF86MonBrightness*` y `SUPER+perilla` → globales
+   `caelestia:brightnessUp/brightnessDown` (parche de `services/Brightness.qml`
+   en `flake.nix`; ver README > Brillo). `brightness.sh` ya no existe.
 4. Media `wayle media play-pause/previous/next` → global shortcuts
    `caelestia:mediaToggle/mediaPrev/mediaNext` (SUPER+F6/F7/F8).
 5. `cast-tablet` (vnc.nix) usaba `wayle idle toggle` → `caelestia` no tiene IPC

@@ -133,3 +133,24 @@
   delay=20` (b80f `bf82431`) y `misc.vrr = 1` + `vrr` por monitor; quedan en los
   valores previos a la sesión (delay de fábrica 60 ms, `vrr = 2`).
 
+- **L7** — arreglo definitivo del brillo (2026-12-16, posterior a L5/L6): el
+  problema real era **software de Caelestia**, no AI Vision ni `ddcci`.
+  `services/Brightness.qml` de 2.5.0 tiene un `Timer` de 500 ms que, mientras
+  corre, encola el valor pero no actualiza `brightness`; la perilla manda
+  `KEY_VOLUMEUP/DOWN` cada ~60 ms y con `SUPER` Hyprland llama a
+  `caelestia:brightnessUp/Down`, así que se perdían ~9 de cada 10 eventos.
+  Traza en vivo del `pc` (evdev + wrapper de `ddcutil`): 601 pulsos con `SUPER`
+  → 66 writes `ddcutil -b 8 setvcp 10`; una ráfaga de 62 pulsos en 3,35 s solo
+  produjo 8 pasos (80→0). En cambio 109 pulsos de volumen → 109 cambios de
+  `wpctl`. Cada `ddcutil setvcp` tarda 134–301 ms (mediana 152 ms). AI Vision y
+  Night Vision estaban apagados.
+  Fix: `flake.nix` (`caelestiaDedupeOverlay`) parchea `services/Brightness.qml`:
+  `brightness`/OSD avanzan por evento y un `Process` serializado aplica solo el
+  último objetivo al terminar el write anterior, sin Timer fijo. Paso actual
+  `modules/desktop/caelestia.nix`: `brightnessIncrement = 0.05` (5%, igual que
+  volumen). Commits `7c27f4e` (fix) y el de 5% + docs; guía completa en
+  `README.md` > Brillo. `ddcci-instantiate` puede seguir sin enlazar en el boot
+  (`probe failed: -19`, `/sys/class/backlight` vacío): el brillo va por
+  `ddcutil` directo y no depende de `ddcci8`. **No revertir el parche ni volver
+  a `brightness.sh`/Timer/cola sin OSD.**
+

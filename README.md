@@ -164,12 +164,38 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   atar antes de que aparezca el secundario. Si el principal elegido no es el que
   querés (arrancó con el secundario enfocado), enfocá el correcto y volvé a
   correr el script.
-- **Brillo** — el único backlight del `pc` es `ddcci8` por DDC/CI: **66 ms por
-  write** medidos (10 encadenados = 653 ms, el driver serializa; la lectura es 1
-  ms porque el kernel la cachea). Las teclas de brillo ya **no** llevan
-  `repeating`: con repeat se encolaban ~15 writes por segundo y el panel quedaba
-  segundos atrás. Un toque = un write = 66 ms. Si algún día vuelve a molestar, el
-  techo es coalescer (aplicar solo el último valor cada ~80 ms).
+- **Brillo** — cómo funciona y qué NO tocar (2026-12-16, verificado en vivo):
+  - La perilla del teclado emite `KEY_VOLUMEUP`/`KEY_VOLUMEDOWN` cada ~60 ms.
+    Sin `SUPER` Hyprland llama `wpctl` (±5%); con `SUPER` llama a
+    `caelestia:brightnessUp`/`brightnessDown` (igual que `XF86MonBrightness*` y
+    `SUPER+F11/F12`). El OSD y el valor los maneja `services/Brightness.qml` de
+    Caelestia; el paso es **5%** (`services.brightnessIncrement = 0.05`), igual
+    que el volumen.
+  - **Parche obligatorio** en `flake.nix` (`caelestiaDedupeOverlay`,
+    `substituteInPlace services/Brightness.qml`): upstream 2.5.0 usa un `Timer`
+    de 500 ms que, mientras corre, encola el valor pero no actualiza
+    `brightness`. Cada evento de la ventana recalcula el mismo siguiente paso y
+    se pierden ~9 de cada 10. Medido en el `pc`: 601 pulsos con `SUPER` → **66**
+    `ddcutil setvcp 10`; una ráfaga de 62 pulsos en 3,35 s solo hizo 8 pasos
+    (80→0), mientras volumen hizo 109 cambios para 109 pulsos. El parche
+    actualiza `brightness`/OSD con cada evento y un `Process` serializado aplica
+    solo el último objetivo cuando termina el write anterior, sin Timer fijo ni
+    cola vieja (una bajada rápida 80→0 tarda ~0,5 s).
+  - **No revertir** este parche ni volver a `brightness.sh`/script directo sin
+    OSD ni a un Timer/cola de 500 ms. Si upstream de Caelestia lo arregla,
+    conservar la misma semántica: valor de software por evento + writes DDC/CI
+    serializados y coalescidos al último objetivo.
+  - En el `pc` el monitor va por DDC/CI con `ddcutil detect` → `/dev/i2c-8` y
+    `ddcutil -b 8 setvcp 10 N` (~150 ms por write: mediana 152 ms, máx 301 ms).
+    `ddcci-instantiate` **puede fallar al boot** si el monitor no contesta en
+    20 s (`probe failed: -19`) y dejar `/sys/class/backlight` vacío; no depender
+    de `ddcci8` ni de `brightnessctl` en el `pc`. El brillo funciona igual por
+    `ddcutil` directo con el parche.
+  - Verificación: girar `SUPER+perilla` rápido debe mover el OSD en cada detent y
+    el monitor sigue el objetivo; `caelestia shell brightness get` debe coincidir
+    con `ddcutil -b 8 getvcp 10 --brief` (p.ej. `0.8` ↔ `VCP 10 C 80 100`). Tests
+    existentes: `nix flake check` y build de `caelestia-shell` (el `postPatch`
+    falla si upstream cambia el bloque de `Brightness.qml`).
 - **Por qué Windows se porta mejor espejando** — DWM clona en el pipe de
   display de la GPU con timings que negocia el driver; Hyprland re-renderiza
   cada salida con su propio damage tracking, así que si las dos salidas no
@@ -186,8 +212,10 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   por DP-1. El catch-all `hl.monitor({ output = "", mode = "highrr" })` toma
   solo el modo de 300 Hz y `misc:vrr = 2` deja FreeSync activo únicamente con
   una ventana en fullscreen (juegos); el escritorio queda a refresco fijo para
-  evitar el flicker de VRR. El brillo va por `ddcci` (DDC/CI): el servicio
-  reintenta instanciar el device hasta que el monitor responde en el boot.
+  evitar el flicker de VRR. El brillo va por DDC/CI: Caelestia llama a
+  `ddcutil` sobre `/dev/i2c-8` (ver **Brillo**); `ddcci-instantiate` puede no
+  enlazar el device del kernel si el monitor está apagado o tarda más de 20 s en
+  contestar al boot, y no hace falta que lo haga.
 
 ### Shell & Terminal
 - **Zsh** + Oh My Zsh (`git`, `sudo`) + **powerlevel10k** (instant prompt) +
@@ -490,7 +518,7 @@ bind dejaría la sesión accesible a cualquiera que esté frente al teclado.
 | `SUPER SHIFT V` / `SUPER Period` | Clipboard history / emoji picker (Caelestia) |
 | `SUPER F6/F7/F8` | Media prev / play-pause / next (Caelestia MPRIS) |
 | `SUPER D` / `SUPER SHIFT D` | Mirror / Extended (deterministas, no alternan) |
-| Media keys | Volume (wpctl), mic mute, brightness (brightnessctl) |
+| Media keys | Volume (wpctl ±5%), mic mute, brightness (Caelestia → DDC/CI ±5%; ver Brillo) |
 
 ## Custom Commands
 
