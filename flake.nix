@@ -440,6 +440,130 @@ PYEOF
             'values: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected)' \
             'values: []'
 
+            # Brillo por DDC/CI: upstream usa un Timer de 500 ms que, mientras
+            # corre, encola el valor pero no actualiza brightness. Con la perilla
+            # (SUPER+volumen) eso descarta ~9 de cada 10 eventos y repite el
+            # mismo siguiente paso: medido 62 vueltas -> 8 writes, 3.35 s.
+            # Ademas cada ddcutil tarda ~150 ms. Reemplazo: el valor de
+            # software avanza con cada evento y un Process serializado aplica
+            # solo el ultimo objetivo cuando termina el write anterior, sin
+            # Timer fijo ni cola que envejece.
+            substituteInPlace services/Brightness.qml \
+              --replace-fail \
+            '        property real brightness
+        property real queuedBrightness: NaN
+
+        readonly property Process initProc: Process {
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (monitor.isAppleDisplay) {
+                        const val = parseInt(text.trim());
+                        monitor.brightness = val / 101;
+                    } else {
+                        const [, , , cur, max] = text.split(" ");
+                        monitor.brightness = parseInt(cur) / parseInt(max);
+                    }
+                }
+            }
+        }
+
+        readonly property Timer timer: Timer {
+            interval: 500
+            onTriggered: {
+                if (!isNaN(monitor.queuedBrightness)) {
+                    monitor.setBrightness(monitor.queuedBrightness);
+                    monitor.queuedBrightness = NaN;
+                }
+            }
+        }
+
+        function setBrightness(value: real): void {
+            value = Math.max(0, Math.min(1, value));
+            const rounded = Math.round(value * 100);
+            if (Math.round(brightness * 100) === rounded)
+                return;
+
+            if (isDdc && timer.running) {
+                queuedBrightness = value;
+                return;
+            }
+
+            brightness = value;
+
+            if (isAppleDisplay)
+                Quickshell.execDetached(["asdbctl", "set", rounded]);
+            else if (isDdc)
+                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
+            else
+                Quickshell.execDetached(["brightnessctl", "s", `''${rounded}%`]);
+
+            if (isDdc)
+                timer.restart();
+        }' \
+            '        property real brightness
+        property real targetBrightness: NaN
+        property bool applying: false
+        property int appliedRounded: -1
+
+        readonly property Process initProc: Process {
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (monitor.isAppleDisplay) {
+                        const val = parseInt(text.trim());
+                        monitor.brightness = val / 101;
+                    } else {
+                        const [, , , cur, max] = text.split(" ");
+                        monitor.brightness = parseInt(cur) / parseInt(max);
+                    }
+                }
+            }
+        }
+
+        // Worker serializado: mientras un write esta en curso los eventos
+        // nuevos solo actualizan targetBrightness; al terminar se aplica el
+        // ultimo objetivo. El OSD avanza con cada evento de la perilla.
+        readonly property Process applyProc: Process {
+            onExited: { // qmllint disable signal-handler-parameters
+                monitor.applying = false;
+                if (isNaN(monitor.targetBrightness))
+                    return;
+                const next = monitor.targetBrightness;
+                monitor.targetBrightness = NaN;
+                const rounded = Math.round(next * 100);
+                if (rounded === monitor.appliedRounded)
+                    return;
+                monitor.applyToHardware(next, rounded);
+            }
+        }
+
+        function applyToHardware(value: real, rounded: int): void {
+            monitor.applying = true;
+            monitor.appliedRounded = rounded;
+            if (isAppleDisplay)
+                applyProc.command = ["asdbctl", "set", rounded];
+            else if (isDdc)
+                applyProc.command = ["ddcutil", "-b", busNum, "setvcp", "10", rounded];
+            else
+                applyProc.command = ["brightnessctl", "s", `''${rounded}%`];
+            applyProc.running = true;
+        }
+
+        function setBrightness(value: real): void {
+            value = Math.max(0, Math.min(1, value));
+            const rounded = Math.round(value * 100);
+            if (Math.round(brightness * 100) === rounded)
+                return;
+
+            brightness = value;
+
+            if (applying) {
+                targetBrightness = value;
+                return;
+            }
+
+            applyToHardware(value, rounded);
+        }'
+
             # Notificaciones nativas (caps/num lock incluidos, son toasts): anclar
             # los toasts arriba-derecha, bajo las notificaciones, y darles el mismo
             # fondo que notifications/Notification.qml.
