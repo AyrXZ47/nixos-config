@@ -17,7 +17,7 @@ and a hand-rolled cyberpunk theme (magenta `#ed1044` / cyan `#00f0ff` on deep na
 | Host     | Role      | Hardware                  | GPU          | Tuning                                    |
 | -------- | --------- | ------------------------- | ------------ | ----------------------------------------- |
 | `pc`     | Desktop   | Ryzen 5700X               | RX 7600      | `amd_pstate=active`, governor `performance` |
-| `laptop` | Mobile    | AMD laptop (ThinkPad-ish) | Integrated   | `amd_pstate=active` (común), governor `powersave`, EPP `power`/`performance` y `platform_profile` `low-power`/`performance` según batería/AC |
+| `laptop` | Mobile    | AMD laptop (ThinkPad-ish) | Integrated   | `amd_pstate=active` (común), governor `powersave`, EPP `power`/`performance`, `platform_profile` `low-power`/`performance` y GPU `auto`/`high` según batería/AC |
 | `server` | Headless  | AMD                       | (none)       | `amd-common` only, no desktop             |
 | `vm`     | Virtual   | QEMU/VMware               | virtio/vmwgfx| virtio initrd, LUKS + btrfs subvols      |
 
@@ -382,8 +382,9 @@ instala en pc/laptop desde `modules/apps/engineering.nix` (input
 - Desktop: `amd_pstate=active`, `mitigations=off`, `max_cstate=1`, `performance`
   governor, `scx_lavd --performance` (sched_ext, userspace), `MESA_SHADER_CACHE_MAX_SIZE=8G`.
 - Laptop: `powersave` governor + EPP `power` en batería y `performance` en AC,
-  `platform_profile` `low-power`/`performance` por el mismo script, `scx_lavd
-  --powersave`, sin `max_cstate=1`, touchpad libinput (clickfinger, natural
+  `platform_profile` `low-power`/`performance`, GPU dpm `auto`/`high` y Wi-Fi
+  powersave por el mismo script (`eppSwitch`), `scx_lavd --autopower` (sigue
+  AC/batería), sin `max_cstate=1`, touchpad libinput (clickfinger, natural
   scrolling), iio sensors, NetworkManager con wpa_supplicant.
 - Root en `pc`/`laptop`: btrfs montado con `discard=async` (`modules/core/btrfs.nix`),
   TRIM continuo sin timer `fstrim`.

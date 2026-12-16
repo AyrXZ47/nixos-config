@@ -738,7 +738,13 @@ in
         case "$mode" in
           off)
             rm -f "$flag"
-            "$pause" off >/dev/null 2>&1 || true
+            # Que el watcher reevalue con el estado real (AC/bateria/ventanas).
+            # SIGWINCH se ignora por defecto, asi una version vieja del watcher
+            # no muere si el script nuevo aun no se relogueo; si no hay watcher,
+            # fallback al resume directo (el check de bateria lo corrige luego).
+            if ! ${pkgs.procps}/bin/pkill -WINCH -u "$(id -u)" -f 'hypr/scripts/mpvpaper-autopause\.sh' 2>/dev/null; then
+              "$pause" off >/dev/null 2>&1 || true
+            fi
             exit 0
             ;;
           on)
@@ -1052,19 +1058,45 @@ in
     # alguna ventana mapeada (incluye pinned y el especial visible) o si game
     # mode dejó el flag /run/user/$UID/mpvpaper-game-mode.
     # Event-driven: escucha el socket2 de Hyprland (openwindow, closewindow,
-    # workspace, fullscreen, ...) y re-evalúa en cada cambio. La batería no
-    # emite eventos sin udev, así que se revisa cada 30 s; si el socket2 no
-    # está (arranque sin Hyprland), reintenta cada 5 s. Antes era un poll fijo
-    # de 2 s con dos `hyprctl` por vuelta.
+    # workspace, fullscreen, ...) y re-evalúa en cada cambio. udev (eppSwitch)
+    # manda SIGWINCH al cambiar el cargador; el poll de 30 s queda de respaldo.
+    # Si el socket2 no está (arranque sin Hyprland), reintenta cada 5 s. Si
+    # mpvpaper murió, lo relanza solo. Antes era un poll fijo de 2 s con dos
+    # `hyprctl` por vuelta.
     "hypr/scripts/mpvpaper-autopause.sh" = {
       executable = true;
       text = ''
         #!${pkgs.python3}/bin/python3
-        import glob, json, os, select, socket, subprocess, time
+        import glob, json, os, select, signal, socket, subprocess, time
 
         SOCK = f"/run/user/{os.getuid()}/mpvpaper.sock"
         PAUSE_FLAG = f"/run/user/{os.getuid()}/mpvpaper-game-mode"
         HYPR_RUNTIME = f"/run/user/{os.getuid()}/hypr"
+        WALLPAPER_SCRIPT = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "caelestia-wallpaper.sh"
+        )
+        WALLPAPER_SOURCE = os.path.join(
+            os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+            "caelestia", "wallpaper-source.txt",
+        )
+        START = time.monotonic()
+        LAST_SPAWN = 0.0
+
+        # self-pipe: eppSwitch (udev, root) manda SIGWINCH al cambiar el cargador
+        # y despierta este select sin esperar el poll de 30 s. SIGWINCH se ignora
+        # por defecto: un watcher viejo sin handler no muere con la senal.
+        WAKE_R, WAKE_W = os.pipe()
+        os.set_blocking(WAKE_R, False)
+        os.set_blocking(WAKE_W, False)
+        signal.set_wakeup_fd(WAKE_W)
+        signal.signal(signal.SIGWINCH, lambda *_: None)
+
+        def drain_wake():
+            try:
+                while os.read(WAKE_R, 64):
+                    pass
+            except BlockingIOError:
+                pass
 
         def game_mode():
             return os.path.exists(PAUSE_FLAG)
@@ -1125,32 +1157,91 @@ in
                     return True
             return False
 
+        def wallpaper_process_alive():
+            for pid in os.listdir("/proc"):
+                if not pid.isdigit():
+                    continue
+                try:
+                    with open(f"/proc/{pid}/comm") as f:
+                        if f.read().strip() != ".mpvpaper-wrapp":
+                            continue
+                    with open(f"/proc/{pid}/stat") as f:
+                        if f.read().split()[2] == "Z":
+                            continue
+                    return True
+                except (OSError, IndexError):
+                    pass
+            return False
+
+        def maybe_respawn():
+            # Auto-curacion: si mpvpaper murio (o no llego a nacer en el boot)
+            # relanza el fondo actual. Gracia inicial para no pelear con el
+            # wallpaper-set.sh que corre al mismo tiempo que este watcher.
+            global LAST_SPAWN
+            now = time.monotonic()
+            if now - START < 10 or now - LAST_SPAWN < 20:
+                return
+            if wallpaper_process_alive():
+                return
+            if os.path.exists(SOCK):
+                try:
+                    os.unlink(SOCK)
+                except OSError:
+                    pass
+            try:
+                with open(WALLPAPER_SOURCE) as f:
+                    src = f.read().strip()
+            except OSError:
+                return
+            if not src or not os.path.isfile(src):
+                return
+            LAST_SPAWN = now
+            try:
+                subprocess.Popen(
+                    [WALLPAPER_SCRIPT],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except OSError:
+                pass
+
         def apply():
             want = on_battery() or covered() or game_mode()
+            ok = False
+            s = socket.socket(socket.AF_UNIX)
             try:
-                s = socket.socket(socket.AF_UNIX)
                 s.connect(SOCK)
                 s.sendall((json.dumps({'command': ['set_property', 'pause', want]}) + '\n').encode())
                 s.recv(4096)
-                s.close()
+                ok = True
             except OSError:
                 pass
+            finally:
+                s.close()
+            if not ok:
+                maybe_respawn()
 
         while True:
             apply()
             path = hypr_socket2()
             if not path:
-                time.sleep(5)
+                ready, _, _ = select.select([WAKE_R], [], [], 5)
+                if WAKE_R in ready:
+                    drain_wake()
                 continue
             ev = socket.socket(socket.AF_UNIX)
             try:
                 ev.connect(path)
             except OSError:
                 ev.close()
-                time.sleep(5)
+                ready, _, _ = select.select([WAKE_R], [], [], 5)
+                if WAKE_R in ready:
+                    drain_wake()
                 continue
             ev.setblocking(False)
-            # La batería se re-evalúa cada 30 s aunque no llegue ningún evento.
+            # La batería se re-evalúa cada 30 s aunque no llegue ningún evento;
+            # el cambio de cargador además despierta vía SIGWINCH (self-pipe).
             deadline = time.monotonic() + 30
             buf = ""
             while True:
@@ -1158,23 +1249,25 @@ in
                 if remaining <= 0:
                     break
                 try:
-                    ready, _, _ = select.select([ev], [], [], remaining)
+                    ready, _, _ = select.select([ev, WAKE_R], [], [], remaining)
                 except OSError:
                     break
-                if not ready:
-                    break
-                try:
-                    data = ev.recv(4096)
-                except OSError:
-                    break
-                if not data:
-                    break
-                # Un recv puede cortar una línea al medio: el resto queda en buf.
-                buf += data.decode(errors="replace")
-                *lines, buf = buf.split("\n")
-                names = {line.split(">>", 1)[0] for line in lines}
-                if names & EVENTS:
+                if WAKE_R in ready:
+                    drain_wake()
                     apply()
+                if ev in ready:
+                    try:
+                        data = ev.recv(4096)
+                    except OSError:
+                        break
+                    if not data:
+                        break
+                    # Un recv puede cortar una línea al medio: el resto queda en buf.
+                    buf += data.decode(errors="replace")
+                    *lines, buf = buf.split("\n")
+                    names = {line.split(">>", 1)[0] for line in lines}
+                    if names & EVENTS:
+                        apply()
             ev.close()
       '';
     };
@@ -1772,6 +1865,11 @@ in
         # postHook con WALLPAPER_PATH en el entorno (cuando cambia el esquema).
         # ponytail: sin `set -e`: postHook best-effort, no debe abortar el
         # cambio de esquema.
+        # Serializa invocaciones concurrentes (postHook se dispara varias veces
+        # por cambio). El lock NO se hereda al mpvpaper daemon (9>&- mas abajo).
+        runtime="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        exec 9>"$runtime/caelestia-wallpaper.lock"
+        ${pkgs.util-linux}/bin/flock -w 5 9 || exit 0
         img="''${1:-''${WALLPAPER_PATH:-}}"
         srcfile="''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper-source.txt"
         src="$(cat "$srcfile" 2>/dev/null || true)"
@@ -1808,15 +1906,24 @@ in
         ln -sfn "$lockwall" "$state/wallpaper/current"
 
         # Idempotencia: si ya corre mpvpaper con ESTE mismo wallpaper, no hacer
-        # nada. El CLI dispara el postHook varias veces por cambio; sin esta
-        # guarda se relanzaba y quedaban procesos duplicados (pkill perdia la
-        # carrera).
-        if pgrep -af 'mpvpaper' | grep -qF -- "$wall"; then
+        # nada. Mira SOLO el cmdline del proceso real (.mpvpaper-wrapp): pgrep -f
+        # podia matchear shells/agentes que mencionen "mpvpaper" y el path.
+        already_running() {
+          local p
+          for p in $(pgrep -x .mpvpaper-wrapp 2>/dev/null || true); do
+            tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -qF -- "$wall" && return 0
+          done
+          return 1
+        }
+        if already_running; then
           exit 0
         fi
 
-        pkill -x .mpvpaper-wrapp 2>/dev/null
-        sleep 0.2
+        pkill -x .mpvpaper-wrapp 2>/dev/null || true
+        for _ in $(seq 1 20); do
+          pgrep -x .mpvpaper-wrapp >/dev/null 2>&1 || break
+          sleep 0.1
+        done
         # hwdec=vaapi: descodifica el video en la GPU (VCN/Radeon), no en la CPU.
         # Sin esto el fondo animado costaba ~274% de CPU en la laptop. -p pausa el
         # video cuando lo tapa una ventana (ahorra CPU/batería).
@@ -1831,18 +1938,32 @@ in
         # solo si hay AC y el escritorio esta vacio; en bateria NUNCA descodifica
         # (22W->12.6W medido). El resume de abajo es un fallback para que un
         # wallpaper nuevo no quede congelado si el watcher tarda.
-        rm -f /run/user/$(id -u)/mpvpaper.sock
-        mpvpaper -f -p -o "no-audio
-loop-file=inf
-hwdec=vaapi
-pause=yes
-deband=yes
-scale=lanczos
-dscale=lanczos
-cscale=lanczos
-correct-downscaling=yes
-linear-downscaling=no
-input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
+        # Al boot hyprland.start corre antes de que el compositor/session esten
+        # listos: mpvpaper puede fallar una vez y morir sin log. Reintenta hasta
+        # ver el socket IPC (senal de vida); si nunca aparece, el watcher lo
+        # vuelve a intentar en su ciclo de auto-curacion.
+        sock="/run/user/$(id -u)/mpvpaper.sock"
+        for _ in $(seq 1 10); do
+          rm -f "$sock"
+          mpvpaper -f -p -o "no-audio
+        loop-file=inf
+        hwdec=vaapi
+        pause=yes
+        deband=yes
+        scale=lanczos
+        dscale=lanczos
+        cscale=lanczos
+        correct-downscaling=yes
+        linear-downscaling=no
+        input-ipc-server=$sock" ALL "$wall" 9>&-
+          for _ in $(seq 1 10); do
+            [ -S "$sock" ] && break
+            sleep 0.2
+          done
+          [ -S "$sock" ] && break
+          pkill -x .mpvpaper-wrapp 2>/dev/null || true
+          sleep 0.5
+        done
         # Bateria = un supply de SISTEMA (scope=System, excluye ratones/teclados
         # inalambricos) descargandose. Un desktop sin bateria (o tras UPS) no la
         # tiene => el wallpaper vive siempre. Antes se miraba /supply/AC/online,
@@ -1857,7 +1978,9 @@ input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
           done
           return 1
         }
-        on_battery || "$HOME/.config/hypr/scripts/mpvpaper-pause.sh" off
+        if ! on_battery && [ -S "$sock" ]; then
+          "$HOME/.config/hypr/scripts/mpvpaper-pause.sh" off
+        fi
       '';
     };
     "hypr/scripts/wallpaper-menu.sh" = {
@@ -2215,11 +2338,11 @@ input-ipc-server=/run/user/$(id -u)/mpvpaper.sock" ALL "$wall"
         # los workspaces). follow=true: estilo GNOME, la vista acompana.
         [ -n "$1" ] || exit 1
         cur=$(hyprctl -j activeworkspace 2>/dev/null | ${pkgs.python3}/bin/python3 -c '
-import json, sys
-try:
-    print(json.load(sys.stdin)["id"])
-except Exception:
-    pass')
+        import json, sys
+        try:
+            print(json.load(sys.stdin)["id"])
+        except Exception:
+            pass')
         [ -n "$cur" ] || exit 0
         [ "$cur" = "$1" ] && exit 0
         n=0
@@ -2228,13 +2351,13 @@ except Exception:
           hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = $1, follow = true, window = \"address:$a\" }))" >/dev/null 2>&1 || true
           n=$((n+1))
         done < <(${pkgs.python3}/bin/python3 -c '
-import json, sys
-try:
-    for w in json.load(sys.stdin):
-        if w["workspace"]["id"] == int(sys.argv[1]) and not w.get("pinned"):
-            print(w["address"])
-except Exception:
-    pass' "$cur" < <(hyprctl -j clients 2>/dev/null))
+        import json, sys
+        try:
+            for w in json.load(sys.stdin):
+                if w["workspace"]["id"] == int(sys.argv[1]) and not w.get("pinned"):
+                    print(w["address"])
+        except Exception:
+            pass' "$cur" < <(hyprctl -j clients 2>/dev/null))
         [ "$n" -gt 0 ] && notify-send -t 2000 -a hyprland -u low "ws $cur -> $1 ($n ventanas)"
       '';
     };

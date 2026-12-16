@@ -1,10 +1,11 @@
 { config, pkgs, lib, ... }:
 
 let
-  # Script compartido por el servicio de arranque y la regla udev: aplica el EPP
-  # del CPU y platform_profile segun el cargador. El wallpaper ya NO se toca
-  # aqui: lo pausa/reanuda mpvpaper-autopause.sh (usuario) por bateria + ventanas
-  # visibles. Puro eventos: se corre al enchufar/desenchufar (udev) y una vez al
+  # Script compartido por el servicio de arranque y la regla udev: aplica EPP
+  # del CPU, platform_profile y GPU dpm segun el cargador, y despierta al
+  # watcher del wallpaper (mpvpaper-autopause.sh) por SIGWINCH. El wallpaper no
+  # se toca directo aqui: el watcher es el unico dueno y decide por bateria +
+  # ventanas. Puro eventos: se corre al enchufar/desenchufar (udev) y una vez al
   # boot; NADA escucha en bucle.
   eppSwitch = pkgs.writeShellScript "epp-switch" ''
     # Bateria = un supply de SISTEMA (scope=System) descargandose. Antes se
@@ -27,9 +28,13 @@ let
       # de ese techo; esto decide cuanto puede pedir. Antes quedaba fijo en
       # `balanced` en los dos modos: se pagaba bateria de mas y se perdia boost.
       profile=low-power
+      # GPU (iGPU Vega): en bateria deja que el DPM baje clocks solo; en AC
+      # clocks al maximo como la RX 7600 de amd-desktop.nix.
+      gpu=auto
     else
       epp=performance
       profile=performance
+      gpu=high
     fi
     for d in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
       echo "$epp" > "$d" 2>/dev/null || true
@@ -37,6 +42,11 @@ let
     if [ -w /sys/firmware/acpi/platform_profile ]; then
       echo "$profile" > /sys/firmware/acpi/platform_profile 2>/dev/null || true
     fi
+    for d in /sys/class/drm/card[0-9]/device; do
+      if [ -w "$d/power_dpm_force_performance_level" ]; then
+        echo "$gpu" > "$d/power_dpm_force_performance_level" 2>/dev/null || true
+      fi
+    done
     # Wi-Fi powersave: ON en batería, OFF en AC. Es por-interfaz (iw), no
     # perfil de NM, así que se reaplica al cambiar el cargador y cuando NM
     # activa/desactiva la conexión (dispatcher de abajo).
@@ -58,6 +68,12 @@ let
         /home/yovick/.config/hypr/scripts/visualizer-power.sh "$mode" \
         >/dev/null 2>&1 || true
     fi
+    # Avisa al watcher del wallpaper (usuario): udev corre como root y este
+    # script no toca mpvpaper directamente para no pelear con el watcher. SIGWINCH
+    # lo despierta al instante; un watcher viejo sin handler la ignora.
+    if [ -d /run/user/1000 ]; then
+      ${pkgs.procps}/bin/pkill -WINCH -u yovick -f 'hypr/scripts/mpvpaper-autopause\.sh' 2>/dev/null || true
+    fi
   '';
 in
 {
@@ -78,11 +94,12 @@ in
   # local: llama-cpp-vulkan y GGUF directo, sin servicio permanente.
 
   # Laptop = eficiencia: governor powersave, sin max_cstate=1 (la CPU entra en
-  # C-states profundos al reposo) y GPU dpm en auto (no hereda el amdgpu-perf de
-  # amd-desktop). OJO: bajo amd_pstate=active el governor NO es un techo de
-  # frecuencia — el hardware elige la frecuencia y el governor solo expone el
-  # EPP. El techo real de potencia lo pone platform_profile (ver eppSwitch) y el
-  # EPP decide como se gasta dentro de ese techo.
+  # C-states profundos al reposo) y GPU dpm auto en bateria / high en AC (lo
+  # cambia eppSwitch; no hereda el amdgpu-perf fijo de amd-desktop). OJO: bajo
+  # amd_pstate=active el governor NO es un techo de frecuencia — el hardware
+  # elige la frecuencia y el governor solo expone el EPP. El techo real de
+  # potencia lo pone platform_profile (ver eppSwitch) y el EPP decide como se
+  # gasta dentro de ese techo.
   # power-profiles-daemon NO se toca aca: su default ya es false y nada en el
   # repo lo habilita (antes habia un mkForce inutil). Si algun dia alguien lo
   # prende, escribiria el mismo EPP que eppSwitch -> dos duenos del mismo sysfs.

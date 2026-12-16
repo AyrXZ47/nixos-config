@@ -154,9 +154,9 @@ let
         };
       };
       visualiser = {
-        # Siempre encendido: no hay lógica de batería que lo apague (y no se
-        # agrega). autoHide solo lo oculta cuando una ventana tileada cubre el
-        # escritorio, igual que hacía cava; en batería sigue igual.
+        # eppSwitch lo prende/apaga segun el cargador (visualizer-power.sh) y
+        # caelestia-start lo sincroniza al arrancar. autoHide solo lo oculta
+        # cuando una ventana tileada cubre el escritorio.
         enabled = true;
         autoHide = true;
         blur = false;
