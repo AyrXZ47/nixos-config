@@ -2163,7 +2163,9 @@ in
         ''
         else ''
           #!/usr/bin/env bash
-          exec hyprctl dispatch dpms off
+          # Config Lua: el dispatch legacy "dpms off" ya no parsea; el objeto
+          # hl.dsp.dpms({ action = ... }) es el equivalente valido en 0.57.
+          exec hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'
         '';
     };
     "hypr/scripts/screen-on.sh" = {
@@ -2189,11 +2191,11 @@ in
             rm -f "$state"
           fi
           # Limpia cualquier DPMS off manual/heredado.
-          hyprctl dispatch dpms on >/dev/null 2>&1 || true
+          hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })' >/dev/null 2>&1 || true
         ''
         else ''
           #!/usr/bin/env bash
-          exec hyprctl dispatch dpms on
+          exec hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'
         '';
     };
 
