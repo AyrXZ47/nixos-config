@@ -562,7 +562,10 @@ let
       # cava de la barra de Wayle (que en Caelestia no existe como módulo).
       visualiserBars = 44;
       audioIncrement = 0.1;
-      brightnessIncrement = 0.1;
+      # 5% por evento, igual que el volumen (wpctl 5%+/-): 20 pasos de 0 a 100.
+      # El patch de services/Brightness.qml en flake.nix aplica cada evento de
+      # la perilla sin Timer ni cola; ver README > Brillo.
+      brightnessIncrement = 0.05;
       maxVolume = 1.0;
       # Esquema FIJO cyberpunk (#6594a8): smartScheme lo regeneraría desde el
       # wallpaper y pisaría el color en cada cambio de fondo.
