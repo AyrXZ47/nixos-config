@@ -621,6 +621,25 @@ in
     Install = { WantedBy = [ "graphical-session.target" ]; };
   };
 
+  # Sincroniza el indice de layout XKB en todos los teclados de Hyprland
+  # (hypr/scripts/keyboard-layout-sync.py). Hyprland guarda el layout por
+  # dispositivo; un teclado BT que reconecta nace en 0 y el resto queda en 1,
+  # con lo que Caelestia (que lee el teclado `main`) muestra ES/EN invertido.
+  systemd.user.services.keyboard-layout-sync = {
+    Unit = {
+      Description = "Sincroniza el layout de teclado entre todos los dispositivos de Hyprland";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${config.xdg.configHome}/hypr/scripts/keyboard-layout-sync.py";
+      Environment = [ "HYPRCTL=${config.wayland.windowManager.hyprland.package}/bin/hyprctl" ];
+      Restart = "always";
+      RestartSec = "1s";
+    };
+    Install = { WantedBy = [ "graphical-session.target" ]; };
+  };
+
   # Gesto de 3 dedos en la pantalla tactil (logica en
   # hypr/scripts/touch-workspace-gestures.py). El script se autodescubre por
   # INPUT_PROP_DIRECT: en pc/vm sin touchscreen no abre nada y queda dormido.
@@ -2291,10 +2310,205 @@ in
       executable = true;
       text = ''
         #!/usr/bin/env bash
-        # Solo cambia el layout. El feedback visual lo da el indicador kbLayout
-        # de la barra de Caelestia (shell.json); no hay notificacion ni nativa
-        # (HyprKeyboard::layoutChanged) ni DBus. "all" cambia todos los teclados.
-        hyprctl switchxkblayout all next
+        # Cambia el layout en TODOS los teclados al mismo indice absoluto.
+        # OJO con "switchxkblayout all next": Hyprland guarda el layout por
+        # dispositivo, asi que "next" avanza cada uno desde su propio indice; si
+        # un teclado reconecta en 0 mientras el resto esta en 1, quedan
+        # invertidos para siempre. El indice canonico vive en
+        # $XDG_RUNTIME_DIR/kb-layout-index y lo comparte con
+        # keyboard-layout-sync.py, que resincroniza teclados nuevos.
+        # El feedback visual lo da el indicador kbLayout de Caelestia.
+        runtime="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        state="$runtime/kb-layout-index"
+        json=$(hyprctl -j devices 2>/dev/null) || exit 0
+        layouts=$(printf '%s' "$json" | ${pkgs.jq}/bin/jq -r '[.keyboards[].layout | select(. != "")][0] // "latam,us"' | awk -F, '{print NF}')
+        case "$layouts" in ""|*[!0-9]*|0) layouts=2 ;; esac
+        cur=$(cat "$state" 2>/dev/null || true)
+        case "$cur" in
+          ""|*[!0-9]*)
+            cur=$(printf '%s' "$json" | ${pkgs.jq}/bin/jq -r '[.keyboards[] | select(.main) | .active_layout_index][0] // 0')
+            ;;
+        esac
+        case "$cur" in ""|*[!0-9]*) cur=0 ;; esac
+        [ "$cur" -ge "$layouts" ] && cur=0
+        next=$(( (cur + 1) % layouts ))
+        printf '%s\n' "$next" > "$state"
+        hyprctl switchxkblayout all "$next" >/dev/null
+      '';
+    };
+    # Mantiene un solo layout en todos los keyboards de Hyprland. El evento
+    # activelayout de Hyprland se dispara al cambiar de layout, al recargar
+    # config y al aplicar el keymap a un teclado nuevo/reconectado (BT), que es
+    # donde nace el desfase. Escucha socket2 con debounce y fuerza el indice
+    # canonico a todos; si ya coinciden (cambio global hecho por Caelestia),
+    # solo actualiza el archivo de estado.
+    "hypr/scripts/keyboard-layout-sync.py" = {
+      executable = true;
+      text = ''
+        #!${pkgs.python3}/bin/python3
+        """Unifica el layout de teclado en todos los dispositivos de Hyprland.
+
+        Hyprland guarda el indice de layout por teclado: uno que se conecta o
+        reconecta (BT) nace en 0 aunque el resto este en 1, y
+        `switchxkblayout all next` avanza cada uno desde su propio indice, con
+        lo que el desfase persiste. Caelestia muestra el layout del teclado
+        `main` (el ultimo activo) y HyprExtras solo refresca devices en
+        activelayout, asi que ese desfase se ve como ES/EN invertido.
+        """
+        import json
+        import os
+        import select
+        import socket
+        import subprocess
+        import time
+
+        RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+        STATE = os.path.join(RUNTIME, "kb-layout-index")
+        HYPR_RUNTIME = os.path.join(RUNTIME, "hypr")
+        HYPRCTL = os.environ.get("HYPRCTL", "hyprctl")
+        DEBOUNCE = 0.08  # s; agrupa la rafaga de activelayout de un switch all
+
+
+        def hypr_signature():
+            sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+            if sig:
+                return sig
+            try:
+                return max(
+                    os.listdir(HYPR_RUNTIME),
+                    key=lambda n: os.path.getmtime(os.path.join(HYPR_RUNTIME, n)),
+                )
+            except (OSError, ValueError):
+                return None
+
+
+        def hypr_socket2():
+            sig = hypr_signature()
+            return os.path.join(HYPR_RUNTIME, sig, ".socket2.sock") if sig else None
+
+
+        def hyprctl(*args):
+            env = os.environ.copy()
+            env.setdefault("XDG_RUNTIME_DIR", RUNTIME)
+            sig = hypr_signature()
+            if sig:
+                env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+            try:
+                return subprocess.check_output(
+                    [HYPRCTL, *args], stderr=subprocess.DEVNULL, env=env
+                )
+            except (OSError, subprocess.CalledProcessError):
+                return None
+
+
+        def read_state():
+            try:
+                with open(STATE) as f:
+                    return int(f.read().strip())
+            except (OSError, ValueError):
+                return None
+
+
+        def write_state(idx):
+            try:
+                tmp = f"{STATE}.tmp"
+                with open(tmp, "w") as f:
+                    f.write(f"{idx}\n")
+                os.replace(tmp, STATE)
+            except OSError:
+                pass
+
+
+        def layout_count(layouts):
+            return len([part for part in layouts.split(",") if part.strip()]) or 1
+
+
+        def reconcile():
+            raw = hyprctl("-j", "devices")
+            if not raw:
+                return
+            try:
+                keyboards = json.loads(raw).get("keyboards", [])
+            except ValueError:
+                return
+
+            entries = []
+            for kb in keyboards:
+                idx = kb.get("active_layout_index")
+                if isinstance(idx, int) and idx >= 0:
+                    entries.append((idx, bool(kb.get("main", False))))
+            if not entries:
+                return
+
+            configured = next(
+                (kb.get("layout", "") for kb in keyboards if kb.get("layout")), "latam,us"
+            )
+            count = layout_count(configured)
+            indexes = [idx for idx, _ in entries]
+
+            # Cambio global (Caelestia o comando manual): todos coinciden. El
+            # archivo de estado se alinea, no se despacha nada.
+            if len(set(indexes)) == 1:
+                if read_state() != indexes[0]:
+                    write_state(indexes[0])
+                return
+
+            canonical = read_state()
+            if canonical is None or not (0 <= canonical < count):
+                # Sin estado valido: gana el indice mayoritario (empate -> main).
+                counts = {i: indexes.count(i) for i in set(indexes)}
+                canonical = max(
+                    counts,
+                    key=lambda i: (counts[i], any(m and idx == i for idx, m in entries)),
+                )
+                write_state(canonical)
+
+            # Hay al menos un teclado con otro indice (normalmente uno que
+            # acaba de reconectar): se fuerza a todos al canonico. El burst de
+            # activelayout que esto genera vuelve a reconcile() ya igualado.
+            hyprctl("switchxkblayout", "all", str(canonical))
+
+
+        while True:
+            reconcile()
+            path = hypr_socket2()
+            if not path:
+                time.sleep(5)
+                continue
+            ev = socket.socket(socket.AF_UNIX)
+            try:
+                ev.connect(path)
+            except OSError:
+                ev.close()
+                time.sleep(5)
+                continue
+            ev.setblocking(False)
+            buf = ""
+            pending = None
+            while True:
+                timeout = None if pending is None else max(0.0, pending - time.monotonic())
+                try:
+                    ready, _, _ = select.select([ev], [], [], timeout)
+                except OSError:
+                    break
+                if ready:
+                    try:
+                        data = ev.recv(4096)
+                    except OSError:
+                        break
+                    if not data:
+                        break
+                    buf += data.decode(errors="replace")
+                    *lines, buf = buf.split("\n")
+                    if any(
+                        line.split(">>", 1)[0] == "activelayout" for line in lines
+                    ):
+                        pending = time.monotonic() + DEBOUNCE
+                        continue
+                if pending is not None and time.monotonic() >= pending:
+                    pending = None
+                    reconcile()
+            ev.close()
       '';
     };
 
