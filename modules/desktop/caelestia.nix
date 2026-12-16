@@ -792,13 +792,15 @@ in
           enableWarp = false;
           enableZed = false;
         };
-        # Grabación con gpu-screen-recorder: HEVC en GPU (VAAPI/AMF) con
-        # calidad ultra. El overlay de caelestia-cli capa el fps a 30 (el
-        # monitor reporta 300 Hz y grabar a 300 fps es absurdo para edición);
-        # la resolución es la nativa del monitor (DP-1 = 1920x1080; no hay 4K
-        # real salvo que se cambie de panel). Audio: elegir "Record fullscreen
-        # with sound" / "Record region with sound" en el desplegable.
-        record.extraArgs = [ "-q" "ultra" "-k" "hevc" ];
+        # Grabación con gpu-screen-recorder: H.264 + AAC en GPU, calidad ultra.
+        # H.264+AAC es lo único que aceptan WhatsApp y casi cualquier reproductor
+        # o web; HEVC/Opus (el default de gsr en mp4) es rechazado por WhatsApp.
+        # El overlay de caelestia-cli capa el fps a 30 (el monitor reporta
+        # 300 Hz y grabar a 300 fps es absurdo para edición); la resolución es
+        # la nativa del monitor (DP-1 = 1920x1080). -ac aac es necesario porque
+        # gpu-screen-recorder elige Opus por defecto para .mp4. Audio: elegir
+        # "Record fullscreen with sound" / "Record region with sound".
+        record.extraArgs = [ "-q" "ultra" "-k" "h264" "-ac" "aac" ];
         # Ruta absoluta: este módulo corre en el scope de NixOS, donde
         # config.xdg.configHome (opción de Home Manager) no existe.
         wallpaper.postHook = "/home/yovick/.config/hypr/scripts/caelestia-wallpaper.sh";
