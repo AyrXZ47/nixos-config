@@ -79,19 +79,24 @@
 
         let ringtone = null;
         let callActive = false;
-        const isVisible = el =>
-          !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+        const isVisible = el => {
+          if (!el) return false;
+          // opacity:0 / visibility:hidden siguen teniendo layout; sin esto la
+          // UI oculta de llamadas o de la pestana Llamadas da falso positivo.
+          if (el.checkVisibility &&
+              !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
+            return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+        // Solo el boton real de aceptar llamada entrante. Los selectores
+        // genericos anteriores ([data-testid*="call"][data-testid*="incoming"]
+        // y [aria-label*="Answer"]) matcheaban el historial de la pestana
+        // Llamadas (section-incoming-call / incoming-call-*) y "Answered",
+        // haciendo sonar el ringtone sin llamada. En WhatsApp Web el boton es
+        // data-testid="accept-call" (el otro es decline-call, no reject-call).
         const incomingCallSelectors = [
-          '[data-testid="call-screen"]',
-          '[data-testid*="call"][data-testid*="incoming"]',
           '[data-testid="accept-call"]',
-          '[data-testid="reject-call"]',
-          '[aria-label*="Accept call" i]',
-          '[aria-label*="Answer" i]',
-          '[aria-label*="Contestar" i]',
-          '[aria-label*="Responder" i]',
-          '[aria-label*="Aceptar llamada" i]',
-          '[aria-label*="Rechazar llamada" i]',
         ];
         const hasIncomingCall = () =>
           incomingCallSelectors.some(sel => {
