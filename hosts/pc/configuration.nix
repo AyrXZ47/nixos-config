@@ -57,6 +57,13 @@
 
   networking.hostName = "nixos-pc";
 
+  # Wi-Fi del PC (Intel 7265): es de escritorio, no hay batería que cuidar.
+  # networking.nix deja `wifi.powersave = true` para que el laptop lo apague
+  # en AC con eppSwitch; el PC no tiene ese servicio y quedaba con powersave
+  # ON (latencia y asociación inestable). El perfil guardado de la red ya
+  # lleva `802-11-wireless.powersave = 2`; esto cubre perfiles nuevos.
+  networking.networkmanager.wifi.powersave = lib.mkForce false;
+
   # MTU 1500 en ethernet: el "corte a mitad" (SSL_ERROR_SYSCALL, probado con
   # 1500 en su día) NO era la interfaz sino el camino PPPoE del ISP, limitado a
   # 1492 (el gateway responde "Frag needed (mtu = 1492)"). El RTL8168 no

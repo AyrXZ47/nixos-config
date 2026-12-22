@@ -29,6 +29,7 @@
   # Wi-Fi (MT7921 del laptop): el default es powersave ON (batería). En AC,
   # `eppSwitch` (amd-laptop.nix) lo apaga después de que NM activa la conexión
   # para conservar la latencia baja. NM: true = enable, false = disable.
+  # El PC de escritorio (sin batería) lo apaga en hosts/pc/configuration.nix.
   networking.networkmanager.wifi.powersave = true;
 
   # ── TCP: BBR + fq ──────────────────────────────────────────────────────────
