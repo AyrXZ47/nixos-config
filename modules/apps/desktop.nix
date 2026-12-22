@@ -58,7 +58,7 @@
     # monkey-patch de HTMLMediaElement.play (coste cero en reposo: no hay
     # timers ni observers); notas de voz y el ringtone propio de llamadas
     # siguen pasando.
-    home.activation.removeFerdiumCustomRingtone = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    home.activation.removeFerdiumCustomRingtone = ''
       rm -f "$HOME/.local/share/sounds/cyberpunk_ringtone.mp3"
     '';
 
