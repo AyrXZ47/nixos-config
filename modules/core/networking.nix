@@ -144,6 +144,25 @@
     };
   };
 
+  # systemd-resolved mantiene abiertas las conexiones TCP de DoT globales
+  # (DNS=1.1.1.1/8.8.8.8) aunque cambie la interfaz de salida: al pasar de
+  # Ethernet a Wi-Fi el socket queda atado a la IP vieja y la primera consulta
+  # espera ~10 s el timeout TCP antes de abrir una nueva. SIGHUP (systemd >=256)
+  # tira todas las conexiones TCP y recarga la config SIN reiniciar el daemon;
+  # se manda en cada up/down de NM. No sirve `flush-caches`: no cierra TCP.
+  networking.networkmanager.dispatcherScripts = [
+    {
+      type = "basic";
+      source = pkgs.writeShellScript "nm-resolved-drop-tcp" ''
+        case "$2" in
+          up|down|vpn-up|vpn-down)
+            ${pkgs.systemd}/bin/systemctl kill -s HUP systemd-resolved.service || true
+            ;;
+        esac
+      '';
+    }
+  ];
+
   # avahi (mDNS): KDE Connect lo usa para descubrir dispositivos en la misma
   # LAN, indistintamente de si van por ethernet, Wi-Fi 2.4G o 5G. Sin este, el
   # daemon corre pero no anuncia/ve a los móviles vía DNS-SD.
