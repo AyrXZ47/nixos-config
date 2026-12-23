@@ -557,8 +557,6 @@ Text {
 
     readonly property bool neonRed: Math.abs(color.r - 0.9294118) < 0.004 && Math.abs(color.g - 0.0627451) < 0.004 && Math.abs(color.b - 0.2666667) < 0.004
     readonly property bool neonActive: neonRed && Colours.transparency.enabled
-    style: neonActive ? Text.Outline : Text.Normal
-    styleColor: "#ed1044"
     layer.enabled: neonActive
     layer.effect: MultiEffect {
         shadowEnabled: true
