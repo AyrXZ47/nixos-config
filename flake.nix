@@ -560,11 +560,12 @@ Text {
     layer.enabled: neonActive
     layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowColor: "#ff1a4f"
+        shadowColor: "#ff3366"
         shadowOpacity: 1.0
         shadowBlur: 1.0
         blurMax: 44
         brightness: 0.55
+        shadowScale: 1.25
     }
 
     Behavior on color {
@@ -669,7 +670,7 @@ import Caelestia.Config' \
     layer.enabled: Colours.transparency.enabled
     layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowColor: "#ff1a4f"
+        shadowColor: "#ff3366"
         shadowOpacity: 1.0
         shadowBlur: 1.0
         blurMax: 48
@@ -705,12 +706,34 @@ import Caelestia.Config' \
             '            layer.enabled: effectScale > 0
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: "#ff1a4f"
+                shadowColor: "#ff3366"
                 shadowOpacity: 1.0 * lyric.effectScale
                 shadowBlur: 1.0 * lyric.effectScale
-                blurMax: 44
+                blurMax: 48
                 brightness: 0.55
+                shadowScale: 1.1
             }'
+
+            # Card de bateria (Performance): usar el mismo LED rojo que las
+            # demas cards aunque su fondo no sea #5050fa.
+            substituteInPlace modules/dashboard/performance/BatteryTank.qml \
+              --replace-fail \
+            '    color: Colours.palette.m3secondaryContainer
+    radius: Tokens.rounding.large' \
+            '    color: Colours.palette.m3secondaryContainer
+    ledGlow: true
+    radius: Tokens.rounding.large'
+
+            # Sidebar / notificaciones: la card interna tapa el fondo #5050fa
+            # exterior (z:-1), asi que el marco brillante se veia cortado;
+            # darle el LED tambien a la card interna.
+            substituteInPlace modules/sidebar/Content.qml \
+              --replace-fail \
+            '            radius: Tokens.rounding.large
+            color: Colours.tPalette.m3surfaceContainerLow' \
+            '            radius: Tokens.rounding.large
+            ledGlow: true
+            color: Colours.tPalette.m3surfaceContainerLow'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
