@@ -469,7 +469,7 @@ Rectangle {
         z: 101
         color: "transparent"
         radius: root.radius
-        border.width: 2
+        border.width: 1
         border.color: "#FFE6EC"
     }
 
@@ -523,7 +523,7 @@ ClippingRectangle {
         z: 101
         color: "transparent"
         radius: root.radius
-        border.width: 2
+        border.width: 1
         border.color: "#FFE6EC"
     }
 
