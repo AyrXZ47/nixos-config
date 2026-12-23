@@ -68,9 +68,10 @@ let
     };
 
     general = {
-      # Logo de la barra: snowflake de NixOS (ruta absoluta; SysInfo la soporta
-      # via Paths.absolutePath). Con "" caía al logo de Caelestia porque
-      # Quickshell.iconPath("nix-snowflake") no lo encuentra fuera del tema.
+      # Logo de NixOS (snowflake): lo usan lock y dashboard via SysInfo.osLogo
+      # (ruta absoluta soportada via Paths.absolutePath). Con "" caia al logo
+      # de Caelestia porque Quickshell.iconPath("nix-snowflake") no lo
+      # encuentra fuera del tema.
       logo = "/run/current-system/sw/share/icons/hicolor/256x256/apps/nix-snowflake.png";
       showOverFullscreen = false;
       mediaGifSpeedAdjustment = 300;
@@ -317,13 +318,9 @@ let
           id = "statusIcons";
           enabled = true;
         }
-        # power fuera: el apagado/logout vive en el menu de sesion
-        # (SUPER+CTRL+Q). El logo NixOS (abre el launcher) va al fondo, en el
-        # hueco que dejaba el apagado.
-        {
-          id = "logo";
-          enabled = true;
-        }
+        # power y logo fuera: el apagado/logout vive en el menu de sesion
+        # (SUPER+CTRL+Q) y el logo abria el launcher (SUPER+CTRL+Space), sin
+        # uso y ocupando espacio en la barra.
       ];
       excludedScreens = [ ];
     };

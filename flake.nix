@@ -398,38 +398,24 @@ PYEOF
                         });
                     }'
 
-            # Logo NixOS: el shell lo colorea con el color del esquema
-            # (m3tertiary); el azul original de NixOS es fijo.
-            substituteInPlace modules/bar/components/OsIcon.qml \
+            # Workspaces: clickear el workspace activo abria el especial
+            # generico "special" (vacio). Como SpecialWorkspaces lista todos
+            # los special:* y en Hyprland Lua los especiales no tienen id, ese
+            # especial vacio se pintaba como copia de communication (Ferdium
+            # duplicado en la barra). El click en el activo no hace nada y
+            # solo se listan especiales con ventanas.
+            substituteInPlace modules/bar/components/workspaces/Workspaces.qml \
               --replace-fail \
-            'colour: Colours.palette.m3tertiary' \
-            'colour: "#5277c3"'
-
-            # Bolita de fondo detras del logo para que el snowflake resalte.
-            # (ancla multilinea con indentacion explicita via $osind: el
-            # multilinea literal se dedenta en Nix y no matchea la sangria real
-            # de OsIcon.qml en 2.5.0)
-            osind='    '
-            substituteInPlace modules/bar/components/OsIcon.qml \
+            '                if (Hypr.activeWsId !== ws)
+                    Hypr.focusWorkspace(ws);
+                else
+                    Hypr.toggleSpecial("special");' \
+            '                if (Hypr.activeWsId !== ws)
+                    Hypr.focusWorkspace(ws);'
+            substituteInPlace modules/bar/components/workspaces/SpecialWorkspaces.qml \
               --replace-fail \
-            "''${osind}Loader {
-''${osind}    asynchronous: true
-''${osind}    anchors.centerIn: parent
-''${osind}    sourceComponent: SysInfo.isDefaultLogo ? caelestiaLogo : distroIcon
-''${osind}}" \
-            "''${osind}Rectangle {
-''${osind}    anchors.centerIn: parent
-''${osind}    implicitWidth: Math.round(Tokens.sizes.bar.innerWidth)
-''${osind}    implicitHeight: Math.round(Tokens.sizes.bar.innerWidth)
-''${osind}    radius: width / 2
-''${osind}    color: Colours.tPalette.m3surfaceContainer
-''${osind}}
-
-''${osind}Loader {
-''${osind}    asynchronous: true
-''${osind}    anchors.centerIn: parent
-''${osind}    sourceComponent: SysInfo.isDefaultLogo ? caelestiaLogo : distroIcon
-''${osind}}"
+            'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (allMonitors || w.monitor === root.monitor)).map(w => w.id);' \
+            'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0 && (allMonitors || w.monitor === root.monitor)).map(w => w.id);'
 
             # Barra de estado: el indicador de Bluetooth ya cuenta la historia
             # (habilitado/conectado) y su popout lista los dispositivos. El
@@ -1016,14 +1002,6 @@ import qs.services' \
               --replace-fail \
             'property color colour: Colours.palette.m3secondary' \
             'property color colour: "#ABF4FF"'
-            substituteInPlace modules/bar/components/OsIcon.qml \
-              --replace-fail \
-            'color: Colours.tPalette.m3surfaceContainer' \
-            'color: "#ED1044"'
-            substituteInPlace modules/bar/components/OsIcon.qml \
-              --replace-fail \
-            'colour: "#5277c3"' \
-            'colour: "#ffffff"'
             substituteInPlace modules/bar/components/Clock.qml \
               --replace-fail \
             'color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.clock.background ? Colours.tPalette.m3surfaceContainer.a : 0)' \
