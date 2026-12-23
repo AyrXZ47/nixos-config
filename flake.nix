@@ -533,6 +533,68 @@ ClippingRectangle {
 }
 EOF
 
+            # Texto rojo en general (dashboard: hora, clima, calendario, media,
+            # performance; lyrics; etc.): mismo efecto neon que el titulo de la
+            # barra. Se detecta el rojo #ed1044 sin tocar la propiedad color
+            # (evita romper bindings dinamicos como tabs o lyrics): el layer
+            # sube el brillo para dejar nucleo claro tendiendo a rojo #FFE6EC,
+            # con outline y shadow rojo #ed1044.
+            cat > components/StyledText.qml <<'EOF'
+import QtQuick
+import QtQuick.Effects
+import Caelestia.Config
+import qs.services
+
+Text {
+    id: root
+
+    property bool animate: false
+
+    renderType: Text.NativeRendering
+    textFormat: Text.PlainText
+    color: Colours.palette.m3onSurface
+    font: Tokens.font.body.small
+
+    readonly property bool neonRed: Math.abs(color.r - 0.9294118) < 0.004 && Math.abs(color.g - 0.0627451) < 0.004 && Math.abs(color.b - 0.2666667) < 0.004
+    readonly property bool neonActive: neonRed && Colours.transparency.enabled
+    style: neonActive ? Text.Outline : Text.Normal
+    styleColor: "#ed1044"
+    layer.enabled: neonActive
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "#ed1044"
+        shadowOpacity: 1.0
+        shadowBlur: 1.0
+        blurMax: 28
+        brightness: 0.75
+    }
+
+    Behavior on color {
+        CAnim {}
+    }
+
+    Behavior on text {
+        enabled: root.animate
+
+        SequentialAnimation {
+            Anim {
+                target: root
+                property: "opacity"
+                to: 0
+                type: Anim.FastEffects
+            }
+            PropertyAction {}
+            Anim {
+                target: root
+                property: "opacity"
+                to: 1
+                type: Anim.DefaultEffects
+            }
+        }
+    }
+}
+EOF
+
             # El glow de las pills se cortaba en rectangulo por el clip del
             # propio StyledClippingRect/StatusIcons y el clip de BarWrapper.
             # BarWrapper solo necesita clip durante la animacion de ocultar.
@@ -628,6 +690,29 @@ import Caelestia.Config' \
         style: Text.Outline
         styleColor: "#ed1044"
         opacity: root.current === this ? 1 : 0'
+
+            # Letra actual en Media: su delegate ya trae un MultiEffect propio
+            # (override), asi que se le agrega brightness/glow rojo neon igual
+            # que StyledText.
+            substituteInPlace modules/dashboard/media/LyricList.qml \
+              --replace-fail \
+            '            layer.enabled: effectScale > 0
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Colours.palette.m3primary
+                shadowOpacity: 0.5 * lyric.effectScale
+                shadowBlur: 0.6 * lyric.effectScale
+                blur: 0.4 * lyric.effectScale
+            }' \
+            '            layer.enabled: effectScale > 0
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: "#ed1044"
+                shadowOpacity: 1.0 * lyric.effectScale
+                shadowBlur: 1.0 * lyric.effectScale
+                blurMax: 28
+                brightness: 0.75
+            }'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
