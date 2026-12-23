@@ -263,12 +263,9 @@ let
         showIcon = true;
       };
       statusIcons = [
-        # lockStatus fuera: sus iconos de Caps/Num animan la altura de la
-        # pill de estado (se veia caer/regresar). Sin el, la pill mantiene
-        # altura constante y simetrica.
         {
           id = "lockStatus";
-          enabled = false;
+          enabled = true;
         }
         {
           id = "audio";

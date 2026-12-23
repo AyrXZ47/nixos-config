@@ -557,6 +557,8 @@ Text {
 
     readonly property bool neonRed: Math.abs(color.r - 0.9294118) < 0.004 && Math.abs(color.g - 0.0627451) < 0.004 && Math.abs(color.b - 0.2666667) < 0.004
     readonly property bool neonActive: neonRed && Colours.transparency.enabled
+    style: neonActive ? Text.Outline : Text.Normal
+    styleColor: "#ed1044"
     layer.enabled: neonActive
     layer.effect: MultiEffect {
         shadowEnabled: true
@@ -724,16 +726,87 @@ import Caelestia.Config' \
     ledGlow: true
     radius: Tokens.rounding.large'
 
-            # Sidebar / notificaciones: la card interna tapa el fondo #5050fa
-            # exterior (z:-1), asi que el marco brillante se veia cortado;
-            # darle el LED tambien a la card interna.
+            # Sidebar / notificaciones: habia dos fondos apilados (el #5050fa
+            # exterior y la card interna m3surfaceContainerLow). Se deja solo
+            # el exterior #5050fa con su marco LED y la interna transparente.
             substituteInPlace modules/sidebar/Content.qml \
               --replace-fail \
             '            radius: Tokens.rounding.large
             color: Colours.tPalette.m3surfaceContainerLow' \
             '            radius: Tokens.rounding.large
-            ledGlow: true
-            color: Colours.tPalette.m3surfaceContainerLow'
+            color: "transparent"'
+
+            # Caps/Num Lock de vuelta en la pill de estado, pero con altura
+            # fija: fila horizontal de ambos iconos (siempre ocupan el mismo
+            # alto; opacity/scale animan sin cambiar el layout). Asi la pill
+            # no cambia de tamano ni cae/regresa al prender/apagar locks.
+            cat > modules/bar/components/status/LockStatus.qml <<'EOF'
+import QtQuick
+import QtQuick.Layouts
+import qs.components
+import qs.services
+
+RowLayout {
+    id: root
+
+    required property color colour
+    required property int parentSpacing
+
+    spacing: 0
+
+    MaterialIcon {
+        id: capslockIcon
+
+        scale: Hypr.capsLock ? 1 : 0.5
+        opacity: Hypr.capsLock ? 1 : 0
+        text: "keyboard_capslock_badge"
+        color: root.colour
+        fill: 1
+        grade: 25
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Behavior on scale {
+            Anim {}
+        }
+    }
+
+    MaterialIcon {
+        id: numlockIcon
+
+        scale: Hypr.numLock ? 1 : 0.5
+        opacity: Hypr.numLock ? 1 : 0
+        text: "looks_one"
+        color: root.colour
+        fill: 1
+        grade: 25
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Behavior on scale {
+            Anim {}
+        }
+    }
+}
+EOF
+            substituteInPlace modules/bar/components/StatusIcons.qml \
+              --replace-fail \
+            '    function collapsed(entry: var): bool {
+        if (entry.id === "lockStatus")
+            return !Hypr.capsLock && !Hypr.numLock;
+        return false;
+    }' \
+            '    function collapsed(entry: var): bool {
+        return false;
+    }'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
