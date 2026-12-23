@@ -417,6 +417,50 @@ PYEOF
             'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (allMonitors || w.monitor === root.monitor)).map(w => w.id);' \
             'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0 && (allMonitors || w.monitor === root.monitor)).map(w => w.id);'
 
+            # Marco de Caelestia: destello rojo de afuera hacia adentro al
+            # estilo del glow interior de Hyprland (#ed1044, range 30). Se
+            # duplica la geometria del marco (BlobGroup + BlobInvertedRect) en
+            # una capa roja difuminada con MultiEffect, encima del vidrio y
+            # debajo de Interactions (barra/paneles legibles). Se apaga en
+            # fullscreen y con Cyberpunk OFF (transparency.enabled=false).
+            ind4='    '
+            ind8='        '
+            ind12='            '
+            substituteInPlace modules/drawers/ContentWindow.qml \
+              --replace-fail \
+            "''${ind4}Interactions {" \
+            "''${ind4}Item {
+''${ind8}anchors.fill: parent
+''${ind8}visible: !root.hasFullscreen && Colours.transparency.enabled
+''${ind8}opacity: 0.7
+''${ind8}layer.enabled: true
+''${ind8}layer.effect: MultiEffect {
+''${ind12}blurEnabled: true
+''${ind12}blur: 1.0
+''${ind12}blurMax: 32
+''${ind8}}
+
+''${ind8}BlobGroup {
+''${ind12}id: glowBlobGroup
+
+''${ind12}color: \"#ed1044\"
+''${ind12}smoothing: root.contentItem.Config.border.smoothing
+''${ind8}}
+
+''${ind8}BlobInvertedRect {
+''${ind12}anchors.fill: parent
+''${ind12}anchors.margins: -50
+''${ind12}group: glowBlobGroup
+''${ind12}radius: root.borderRounding
+''${ind12}borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
+''${ind12}borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
+''${ind12}borderTop: root.borderThickness - anchors.margins - root.sdfBorderOffset
+''${ind12}borderBottom: root.borderThickness - anchors.margins - root.sdfBorderOffset
+''${ind8}}
+''${ind4}}
+
+''${ind4}Interactions {"
+
             # Barra de estado: el indicador de Bluetooth ya cuenta la historia
             # (habilitado/conectado) y su popout lista los dispositivos. El
             # Repeater de BluetoothStatus pintaba un icono extra por cada mouse
