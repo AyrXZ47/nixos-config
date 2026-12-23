@@ -62,7 +62,7 @@ let
       # caelestia-start.sh reaplica el estado del marcador al arrancar.
       transparency = {
         enabled = true;
-        base = 0.44;
+        base = 0.24;
         layers = 1.0;
       };
     };

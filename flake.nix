@@ -592,8 +592,7 @@ import Caelestia.Config' \
         shadowColor: "#ed1044"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 20
-        shadowScale: 1.2
+        blurMax: 32
     }' \
               --replace-fail \
             '    implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)
@@ -605,7 +604,7 @@ import Caelestia.Config' \
         color: root.colour
         opacity: root.current === this ? 1 : 0' \
             '        font: metrics.font
-        color: root.colour
+        color: "#FFE6EC"
         style: Text.Outline
         styleColor: "#ed1044"
         opacity: root.current === this ? 1 : 0'
