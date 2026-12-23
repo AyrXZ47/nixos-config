@@ -463,6 +463,16 @@ Rectangle {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        visible: root.ledActive
+        z: 101
+        color: "transparent"
+        radius: root.radius
+        border.width: 2
+        border.color: "#FFE6EC"
+    }
+
     Behavior on color {
         CAnim {}
     }
@@ -505,6 +515,16 @@ ClippingRectangle {
             blur: 1.0
             blurMax: 24
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.ledActive
+        z: 101
+        color: "transparent"
+        radius: root.radius
+        border.width: 2
+        border.color: "#FFE6EC"
     }
 
     Behavior on color {
