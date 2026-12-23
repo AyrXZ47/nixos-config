@@ -54,7 +54,7 @@ let
         workspaces = "Rubik";
       };
       anim.durations.scale = 1;
-      # El marco (#9AA6B5) es vidrio: `base` deja la barra/paneles
+      # El marco (#8FA6C8) es vidrio: `base` deja la barra/paneles
       # translúcidos para el blur. `layers = 1.0` mantiene opacos los tokens
       # de capa 1 (pills #5050fa) para que el texto se lea. Este archivo es el
       # default ON; el toggle Cyberpunk (SUPER+B) escribe SOLO este `enabled`

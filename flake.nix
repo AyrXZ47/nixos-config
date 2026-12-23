@@ -422,26 +422,45 @@ PYEOF
             # notificaciones, popouts, botones/controles, file dialog, lock,
             # nexus...) salen de StyledRect/StyledClippingRect (o heredan de
             # ellos: ButtonBase, ItemList, etc.). Se les agrega un halo rojo
-            # exterior con MultiEffect shadow (#ed1044) que simula un LED
-            # detras del elemento, irradiando desde su borde hacia afuera.
+            # exterior con MultiEffect shadow (#ed1044) + un glow interior
+            # sutil (borde rojo difuminado) como las ventanas de Hyprland. Se
+            # apaga con Cyberpunk OFF (Colours.transparency.enabled).
             cat > components/StyledRect.qml <<'EOF'
 import QtQuick
 import QtQuick.Effects
+import qs.services
 
 Rectangle {
     id: root
 
     color: "transparent"
 
-    readonly property bool ledIsland: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
-    layer.enabled: ledIsland
+    property bool ledGlow: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
+    readonly property bool ledActive: ledGlow && Colours.transparency.enabled
+    layer.enabled: ledActive
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: "#ed1044"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 64
-        shadowScale: 1.06
+        blurMax: 56
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.ledActive
+        z: 100
+        color: "transparent"
+        radius: root.radius
+        border.width: 2
+        border.color: Qt.alpha("#ed1044", 0.55)
+        opacity: 0.6
+        layer.enabled: root.ledActive
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 12
+        }
     }
 
     Behavior on color {
@@ -453,21 +472,39 @@ EOF
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
+import qs.services
 
 ClippingRectangle {
     id: root
 
     color: "transparent"
 
-    readonly property bool ledIsland: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
-    layer.enabled: ledIsland
+    property bool ledGlow: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
+    readonly property bool ledActive: ledGlow && Colours.transparency.enabled
+    layer.enabled: ledActive
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: "#ed1044"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 64
-        shadowScale: 1.06
+        blurMax: 56
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.ledActive
+        z: 100
+        color: "transparent"
+        radius: root.radius
+        border.width: 2
+        border.color: Qt.alpha("#ed1044", 0.55)
+        opacity: 0.6
+        layer.enabled: root.ledActive
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 12
+        }
     }
 
     Behavior on color {
@@ -475,6 +512,108 @@ ClippingRectangle {
     }
 }
 EOF
+
+            # El glow de las pills se cortaba en rectangulo por el clip del
+            # propio StyledClippingRect/StatusIcons y el clip de BarWrapper.
+            # BarWrapper solo necesita clip durante la animacion de ocultar.
+            substituteInPlace modules/bar/BarWrapper.qml \
+              --replace-fail \
+            '    clip: true
+    visible: width > Config.border.thickness' \
+            '    clip: width < contentWidth
+    visible: width > Config.border.thickness'
+            substituteInPlace modules/bar/components/StatusIcons.qml \
+              --replace-fail \
+            '    radius: Tokens.rounding.full
+
+    clip: true
+    implicitWidth' \
+            '    radius: Tokens.rounding.full
+
+    implicitWidth'
+            substituteInPlace modules/bar/components/workspaces/Workspaces.qml \
+              --replace-fail \
+            'StyledClippingRect {
+    id: root' \
+            'StyledRect {
+    id: root'
+
+            # El glow de las cards del dashboard se cortaba en el
+            # ClippingRectangle del viewport (viewWrapper). Sin clip, la luz
+            # fluye libremente hasta desvanecerse.
+            substituteInPlace modules/dashboard/Content.qml \
+              --replace-fail \
+            '    ClippingRectangle {
+        id: viewWrapper
+
+        anchors.top: tabs.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Tokens.padding.large
+
+        radius: Tokens.rounding.large
+        color: "transparent"' \
+            '    Item {
+        id: viewWrapper
+
+        anchors.top: tabs.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Tokens.padding.large'
+
+            # Texto rojo de la ventana activa (barra): glow LED rojo como las
+            # islas, sin clip que lo corte.
+            substituteInPlace modules/bar/components/ActiveWindow.qml \
+              --replace-fail \
+            'import QtQuick
+import Caelestia.Config' \
+            'import QtQuick
+import QtQuick.Effects
+import Caelestia.Config' \
+              --replace-fail \
+            '    clip: true
+    implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)' \
+            '    implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)' \
+              --replace-fail \
+            '        font: metrics.font
+        color: root.colour
+        opacity: root.current === this ? 1 : 0' \
+            '        font: metrics.font
+        color: root.colour
+        opacity: root.current === this ? 1 : 0
+        layer.enabled: Colours.transparency.enabled
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "#ed1044"
+            shadowOpacity: 1.0
+            shadowBlur: 1.0
+            blurMax: 32
+        }'
+
+            # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
+            substituteInPlace modules/bar/components/workspaces/Workspace.qml \
+              --replace-fail \
+            '        if (focused || isOccupied || Config.bar.workspaces.occupiedBg)
+            return Colours.palette.m3onSurface;' \
+            '        if (focused || isOccupied || Config.bar.workspaces.occupiedBg)
+            return "#ABF4FF";'
+
+            # LED rojo tambien en los sliders OSD de volumen/brillo y en los
+            # botones del menu de sesion (logout/shutdown/reboot).
+            substituteInPlace components/controls/FilledSlider.qml \
+              --replace-fail \
+            '    background: StyledRect {
+        color: Colours.layer(Colours.palette.m3surfaceContainer, 2)' \
+            '    background: StyledRect {
+        ledGlow: true
+        color: Colours.layer(Colours.palette.m3surfaceContainer, 2)'
+            substituteInPlace modules/session/Content.qml \
+              --replace-fail \
+            '        inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer' \
+            '        ledGlow: true
+        inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer'
 
             # Barra de estado: el indicador de Bluetooth ya cuenta la historia
             # (habilitado/conectado) y su popout lista los dispositivos. El
@@ -1100,7 +1239,7 @@ import qs.services' \
             'spacing: Tokens.spacing.small' \
             'spacing: Tokens.spacing.medium'
 
-            # Paneles de Caelestia: el blob usa `surface` (el marco #9AA6B5).
+            # Paneles de Caelestia: el blob usa `surface` (el marco #8FA6C8).
             # La tarjeta interna del sidebar va #5050fa, como el resto de
             # paneles/pills; el texto blanco se lee sobre ese azul.
             cind='    '
@@ -1171,7 +1310,7 @@ import qs.services' \
             neutral_variant_paletteKeyColor 1e1e3a
             background 0a0a12
             onBackground d4d4f0
-            surface 9aa6b5
+            surface 8fa6c8
             surfaceDim 0a0a12
             surfaceBright 2a2a44
             surfaceContainerLowest 14143a
