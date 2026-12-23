@@ -440,7 +440,8 @@ Rectangle {
         shadowColor: "#ed1044"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 56
+        blurMax: 64
+        shadowScale: 1.06
     }
 
     Behavior on color {
@@ -465,7 +466,8 @@ ClippingRectangle {
         shadowColor: "#ed1044"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 56
+        blurMax: 64
+        shadowScale: 1.06
     }
 
     Behavior on color {
@@ -706,6 +708,14 @@ EOF
             '        onNotification: notif => {
             notif.tracked = true;' \
             '        onNotification: notif => {
+            // OpenCode/kitty puede entregar el mismo "Session done" dos veces
+            // (~1 ms de diferencia): ignorar el duplicado antes de sonar y
+            // agregarlo a la lista.
+            const dup = root.list.some(n => !n.closed && n.appName === notif.appName && n.summary === notif.summary && n.body === notif.body && Date.now() - n.time.getTime() < 1500);
+            if (dup) {
+                notif.dismiss();
+                return;
+            }
             notif.tracked = true;
             if (!props.dnd) {
                 const app = (notif.appName ?? "").toLowerCase();
