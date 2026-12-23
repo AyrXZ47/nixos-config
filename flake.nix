@@ -452,14 +452,14 @@ Rectangle {
         z: 100
         color: "transparent"
         radius: root.radius
-        border.width: 2
-        border.color: Qt.alpha("#ed1044", 0.55)
-        opacity: 0.6
+        border.width: 4
+        border.color: Qt.alpha("#ed1044", 0.9)
+        opacity: 0.85
         layer.enabled: root.ledActive
         layer.effect: MultiEffect {
             blurEnabled: true
             blur: 1.0
-            blurMax: 12
+            blurMax: 24
         }
     }
 
@@ -496,14 +496,14 @@ ClippingRectangle {
         z: 100
         color: "transparent"
         radius: root.radius
-        border.width: 2
-        border.color: Qt.alpha("#ed1044", 0.55)
-        opacity: 0.6
+        border.width: 4
+        border.color: Qt.alpha("#ed1044", 0.9)
+        opacity: 0.85
         layer.enabled: root.ledActive
         layer.effect: MultiEffect {
             blurEnabled: true
             blur: 1.0
-            blurMax: 12
+            blurMax: 24
         }
     }
 
@@ -538,33 +538,148 @@ EOF
             'StyledRect {
     id: root'
 
-            # El glow de las cards del dashboard se cortaba en el
-            # ClippingRectangle del viewport (viewWrapper). Sin clip, la luz
-            # fluye libremente hasta desvanecerse.
-            substituteInPlace modules/dashboard/Content.qml \
+            # Marco de Caelestia con transparencia degradada: alpha actual en
+            # el borde exterior de la pantalla -> 0 (100% transparente) hacia
+            # adentro, en el limite interior del marco. Se separa el marco del
+            # BlobGroup de los paneles y se dibuja el anillo con gradiente.
+            cat > components/FrameGradient.qml <<'EOF'
+import QtQuick
+
+Canvas {
+    id: root
+
+    property color frameColour: "transparent"
+    property real borderThickness: 0
+    property real borderLeftWidth: 0
+    property real cornerRadius: 0
+
+    antialiasing: true
+    renderTarget: Canvas.FramebufferObject
+
+    onFrameColourChanged: requestPaint()
+    onBorderThicknessChanged: requestPaint()
+    onBorderLeftWidthChanged: requestPaint()
+    onCornerRadiusChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+
+    onPaint: {
+        const ctx = getContext("2d");
+        ctx.reset();
+        const w = width, h = height;
+        if (w <= 0 || h <= 0)
+            return;
+        const t = Math.max(0, borderThickness);
+        const l = Math.max(0, borderLeftWidth);
+        const r = t, b = t;
+        const radius = Math.max(0, cornerRadius);
+        const cr = Math.min(radius, w / 2, h / 2);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cr, 0);
+        ctx.lineTo(w - cr, 0);
+        ctx.quadraticCurveTo(w, 0, w, cr);
+        ctx.lineTo(w, h - cr);
+        ctx.quadraticCurveTo(w, h, w - cr, h);
+        ctx.lineTo(cr, h);
+        ctx.quadraticCurveTo(0, h, 0, h - cr);
+        ctx.lineTo(0, cr);
+        ctx.quadraticCurveTo(0, 0, cr, 0);
+        ctx.closePath();
+        ctx.clip();
+
+        const R = Math.round(frameColour.r * 255);
+        const G = Math.round(frameColour.g * 255);
+        const B = Math.round(frameColour.b * 255);
+        const A = frameColour.a;
+        function grad(x0, y0, x1, y1) {
+            const g = ctx.createLinearGradient(x0, y0, x1, y1);
+            g.addColorStop(0, "rgba(" + R + "," + G + "," + B + "," + A + ")");
+            g.addColorStop(1, "rgba(" + R + "," + G + "," + B + ",0)");
+            return g;
+        }
+        if (t > 0) {
+            ctx.fillStyle = grad(0, 0, 0, t);
+            ctx.fillRect(0, 0, w, t);
+            ctx.fillStyle = grad(0, h, 0, h - b);
+            ctx.fillRect(0, h - b, w, b);
+        }
+        if (l > 0) {
+            ctx.fillStyle = grad(0, 0, l, 0);
+            ctx.fillRect(0, 0, l, h);
+        }
+        if (r > 0) {
+            ctx.fillStyle = grad(w, 0, w - r, 0);
+            ctx.fillRect(w - r, 0, r, h);
+        }
+        ctx.restore();
+    }
+}
+EOF
+            substituteInPlace modules/drawers/ContentWindow.qml \
               --replace-fail \
-            '    ClippingRectangle {
-        id: viewWrapper
-
-        anchors.top: tabs.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.large
-
-        radius: Tokens.rounding.large
-        color: "transparent"' \
             '    Item {
-        id: viewWrapper
+        anchors.fill: parent
+        opacity: root.surfaceColour.a
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            blurMax: 15
+            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
+        }
 
-        anchors.top: tabs.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.large'
+        BlobGroup {' \
+            '    Item {
+        anchors.fill: parent
+        visible: !root.hasFullscreen
+        opacity: root.surfaceColour.a
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            blurMax: 15
+            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
+        }
+
+        FrameGradient {
+            anchors.fill: parent
+            frameColour: root.surfaceColour
+            borderThickness: Math.max(0, root.borderThickness - root.sdfBorderOffset)
+            borderLeftWidth: Math.max(0, bar.implicitWidth - root.sdfBorderOffset)
+            cornerRadius: root.borderRounding
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        opacity: root.surfaceColour.a
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            blurMax: 15
+            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
+        }
+
+        BlobGroup {' \
+              --replace-fail \
+            '        BlobInvertedRect {
+            anchors.fill: parent
+            anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
+            group: blobGroup
+            radius: root.borderRounding
+            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
+            borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
+            borderTop: root.borderThickness - anchors.margins - root.sdfBorderOffset
+            borderBottom: root.borderThickness - anchors.margins - root.sdfBorderOffset
+        }
+
+' \
+            ""
 
             # Texto rojo de la ventana activa (barra): glow LED rojo como las
-            # islas, sin clip que lo corte.
+            # islas, sin clip que lo corte. El layer va en el Item raiz (no en
+            # el Title rotado) porque el layer.enabled sobre el texto rotado
+            # recortaba la textura al ancho del item y cortaba el titulo.
             substituteInPlace modules/bar/components/ActiveWindow.qml \
               --replace-fail \
             'import QtQuick
@@ -577,20 +692,19 @@ import Caelestia.Config' \
     implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)' \
             '    implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)' \
               --replace-fail \
-            '        font: metrics.font
-        color: root.colour
-        opacity: root.current === this ? 1 : 0' \
-            '        font: metrics.font
-        color: root.colour
-        opacity: root.current === this ? 1 : 0
-        layer.enabled: Colours.transparency.enabled
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#ed1044"
-            shadowOpacity: 1.0
-            shadowBlur: 1.0
-            blurMax: 32
-        }'
+            '    required property Brightness.Monitor monitor
+    property color colour: Colours.palette.m3primary' \
+            '    required property Brightness.Monitor monitor
+    property color colour: Colours.palette.m3primary
+
+    layer.enabled: Colours.transparency.enabled
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "#ed1044"
+        shadowOpacity: 1.0
+        shadowBlur: 1.0
+        blurMax: 32
+    }'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
