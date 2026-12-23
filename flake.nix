@@ -417,6 +417,63 @@ PYEOF
             'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (allMonitors || w.monitor === root.monitor)).map(w => w.id);' \
             'return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0 && (allMonitors || w.monitor === root.monitor)).map(w => w.id);'
 
+            # Islas #5050fa de Caelestia: todas las superficies con ese azul
+            # (pills de la barra, search bar, cards del dashboard, sidebar,
+            # notificaciones, popouts, botones/controles, file dialog, lock,
+            # nexus...) salen de StyledRect/StyledClippingRect (o heredan de
+            # ellos: ButtonBase, ItemList, etc.). Se les agrega un halo rojo
+            # exterior con MultiEffect shadow (#ed1044) que simula un LED
+            # detras del elemento, irradiando desde su borde hacia afuera.
+            cat > components/StyledRect.qml <<'EOF'
+import QtQuick
+import QtQuick.Effects
+
+Rectangle {
+    id: root
+
+    color: "transparent"
+
+    readonly property bool ledIsland: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
+    layer.enabled: ledIsland
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "#ed1044"
+        shadowOpacity: 1.0
+        shadowBlur: 1.0
+        blurMax: 56
+    }
+
+    Behavior on color {
+        CAnim {}
+    }
+}
+EOF
+            cat > components/StyledClippingRect.qml <<'EOF'
+import QtQuick
+import QtQuick.Effects
+import Quickshell.Widgets
+
+ClippingRectangle {
+    id: root
+
+    color: "transparent"
+
+    readonly property bool ledIsland: Math.abs(color.r - 0.3137255) < 0.004 && Math.abs(color.g - 0.3137255) < 0.004 && Math.abs(color.b - 0.9803922) < 0.004
+    layer.enabled: ledIsland
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "#ed1044"
+        shadowOpacity: 1.0
+        shadowBlur: 1.0
+        blurMax: 56
+    }
+
+    Behavior on color {
+        CAnim {}
+    }
+}
+EOF
+
             # Barra de estado: el indicador de Bluetooth ya cuenta la historia
             # (habilitado/conectado) y su popout lista los dispositivos. El
             # Repeater de BluetoothStatus pintaba un icono extra por cada mouse
