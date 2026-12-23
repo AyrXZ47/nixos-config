@@ -555,8 +555,10 @@ Text {
     color: Colours.palette.m3onSurface
     font: Tokens.font.body.small
 
+    property bool neon: false
+
     readonly property bool neonRed: Math.abs(color.r - 0.9294118) < 0.004 && Math.abs(color.g - 0.0627451) < 0.004 && Math.abs(color.b - 0.2666667) < 0.004
-    readonly property bool neonActive: neonRed && Colours.transparency.enabled
+    readonly property bool neonActive: (neon || neonRed) && Colours.transparency.enabled
     style: neonActive ? Text.Outline : Text.Normal
     styleColor: "#ed1044"
     layer.enabled: neonActive
@@ -565,9 +567,7 @@ Text {
         shadowColor: "#ff3366"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 44
-        brightness: 0.55
-        shadowScale: 1.25
+        blurMax: 48
     }
 
     Behavior on color {
@@ -712,8 +712,6 @@ import Caelestia.Config' \
                 shadowOpacity: 1.0 * lyric.effectScale
                 shadowBlur: 1.0 * lyric.effectScale
                 blurMax: 48
-                brightness: 0.55
-                shadowScale: 1.1
             }'
 
             # Card de bateria (Performance): usar el mismo LED rojo que las
@@ -736,77 +734,129 @@ import Caelestia.Config' \
             '            radius: Tokens.rounding.large
             color: "transparent"'
 
-            # Caps/Num Lock de vuelta en la pill de estado, pero con altura
-            # fija: fila horizontal de ambos iconos (siempre ocupan el mismo
-            # alto; opacity/scale animan sin cambiar el layout). Asi la pill
-            # no cambia de tamano ni cae/regresa al prender/apagar locks.
-            cat > modules/bar/components/status/LockStatus.qml <<'EOF'
-import QtQuick
-import QtQuick.Layouts
-import qs.components
-import qs.services
-
-RowLayout {
-    id: root
-
-    required property color colour
-    required property int parentSpacing
-
-    spacing: 0
-
-    MaterialIcon {
-        id: capslockIcon
-
-        scale: Hypr.capsLock ? 1 : 0.5
-        opacity: Hypr.capsLock ? 1 : 0
-        text: "keyboard_capslock_badge"
-        color: root.colour
-        fill: 1
-        grade: 25
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on scale {
-            Anim {}
-        }
-    }
-
-    MaterialIcon {
-        id: numlockIcon
-
-        scale: Hypr.numLock ? 1 : 0.5
-        opacity: Hypr.numLock ? 1 : 0
-        text: "looks_one"
-        color: root.colour
-        fill: 1
-        grade: 25
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on scale {
-            Anim {}
-        }
-    }
-}
-EOF
-            substituteInPlace modules/bar/components/StatusIcons.qml \
+            # Textos rojos de dashboard/media/performance: mismo neon exacto
+            # que la barra (nucleo #FFB3C7 + Text.Outline #ed1044 + shadow
+            # #ff3366). Se cambia el color solo en los StyledText rojos.
+            substituteInPlace modules/dashboard/Tabs.qml \
               --replace-fail \
-            '    function collapsed(entry: var): bool {
-        if (entry.id === "lockStatus")
-            return !Hypr.capsLock && !Hypr.numLock;
-        return false;
-    }' \
-            '    function collapsed(entry: var): bool {
-        return false;
-    }'
+            '                text: tab.text
+                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant' \
+            '                text: tab.text
+                color: tab.current ? "#FFB3C7" : Colours.palette.m3onSurfaceVariant
+                neon: tab.current'
+            substituteInPlace modules/dashboard/WeatherTab.qml \
+              --replace-fail \
+            '                    StyledText {
+                        text: Weather.temp
+                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
+                        color: Colours.palette.m3primary
+                    }' \
+            '                    StyledText {
+                        text: Weather.temp
+                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
+                        color: "#FFB3C7"
+                        neon: true
+                    }' \
+              --replace-fail \
+            '                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: forecastItem.index === 0 ? Tr.trCtx("Today", "forecast column") : new Date(forecastItem.modelData.date).toLocaleDateString(Qt.locale(), "ddd")
+                            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
+                            color: Colours.palette.m3primary
+                        }' \
+            '                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: forecastItem.index === 0 ? Tr.trCtx("Today", "forecast column") : new Date(forecastItem.modelData.date).toLocaleDateString(Qt.locale(), "ddd")
+                            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
+                            color: "#FFB3C7"
+                            neon: true
+                        }'
+            substituteInPlace modules/dashboard/dash/Calendar.qml \
+              --replace-fail \
+            '                    text: grid.title
+                    color: Colours.palette.m3primary
+                    font: Tokens.font.title.builders.small.capitalisation(Font.Capitalize).build()' \
+            '                    text: grid.title
+                    color: "#FFB3C7"
+                    neon: true
+                    font: Tokens.font.title.builders.small.capitalisation(Font.Capitalize).build()'
+            substituteInPlace modules/dashboard/dash/SmallWeather.qml \
+              --replace-fail \
+            '            text: Weather.temp
+            color: Colours.palette.m3primary' \
+            '            text: Weather.temp
+            color: "#FFB3C7"
+            neon: true'
+            substituteInPlace modules/dashboard/dash/Media.qml \
+              --replace-fail \
+            '        text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
+        color: Colours.palette.m3primary' \
+            '        text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
+        color: "#FFB3C7"
+        neon: true'
+            substituteInPlace modules/dashboard/dash/DateTime.qml \
+              --replace-fail \
+            '        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: "•••"
+            color: Colours.palette.m3primary' \
+            '        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: "•••"
+            color: "#FFB3C7"
+            neon: true' \
+              --replace-fail \
+            '            sourceComponent: StyledText {
+                text: "•••"
+                color: Colours.palette.m3primary' \
+            '            sourceComponent: StyledText {
+                text: "•••"
+                color: "#FFB3C7"
+                neon: true' \
+              --replace-fail \
+            '            sourceComponent: StyledText {
+                text: Time.amPmStr
+                color: Colours.palette.m3primary' \
+            '            sourceComponent: StyledText {
+                text: Time.amPmStr
+                color: "#FFB3C7"
+                neon: true'
+            substituteInPlace modules/dashboard/media/LyricList.qml \
+              --replace-fail \
+            '            color: ListView.isCurrentItem ? Colours.palette.m3primary : mouse.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3outline' \
+            '            color: ListView.isCurrentItem ? "#FFB3C7" : mouse.containsMouse ? Colours.palette.m3onSurface : Colours.palette.m3outline
+            neon: ListView.isCurrentItem'
+            substituteInPlace modules/dashboard/performance/HeroCard.qml \
+              --replace-fail \
+            '    color: Colours.tPalette.m3surfaceContainer
+    radius: Tokens.rounding.extraLarge' \
+            '    readonly property bool accentIsRed: Math.abs(root.accent.r - Colours.palette.m3primary.r) < 0.004 && Math.abs(root.accent.g - Colours.palette.m3primary.g) < 0.004 && Math.abs(root.accent.b - Colours.palette.m3primary.b) < 0.004
+
+    color: Colours.tPalette.m3surfaceContainer
+    radius: Tokens.rounding.extraLarge' \
+              --replace-fail \
+            '        StyledText {
+            text: root.label
+            font: Tokens.font.title.medium
+            color: root.accent
+        }' \
+            '        StyledText {
+            text: root.label
+            font: Tokens.font.title.medium
+            color: root.accentIsRed ? "#FFB3C7" : root.accent
+            neon: root.accentIsRed
+        }' \
+              --replace-fail \
+            '            text: isNaN(root.usage) ? "..." : Strings.percentOne(root.usage)
+            color: root.accent' \
+            '            text: isNaN(root.usage) ? "..." : Strings.percentOne(root.usage)
+            color: root.accentIsRed ? "#FFB3C7" : root.accent
+            neon: root.accentIsRed'
+            substituteInPlace modules/dashboard/performance/BatteryTank.qml \
+              --replace-fail \
+            '        readonly property bool charging: [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state)' \
+            '        readonly property bool charging: [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state)
+        readonly property bool accentIsRed: Math.abs(contents.accentColour.r - Colours.palette.m3primary.r) < 0.004 && Math.abs(contents.accentColour.g - Colours.palette.m3primary.g) < 0.004 && Math.abs(contents.accentColour.b - Colours.palette.m3primary.b) < 0.004'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
             substituteInPlace modules/bar/components/workspaces/Workspace.qml \
@@ -1308,7 +1358,8 @@ import qs.services' \
 
 ''${ind}StyledText {
 ''${ind}    text: Strings.percentOne(UPower.displayDevice.percentage)
-''${ind}    color: contents.accentColour
+''${ind}    color: contents.accentIsRed ? \"#FFB3C7\" : contents.accentColour
+''${ind}    neon: contents.accentIsRed
 ''${ind}    font: Tokens.font.headline.medium
 ''${ind}}"
 
@@ -1447,9 +1498,7 @@ import qs.services' \
             substituteInPlace modules/sidebar/NotifGroup.qml \
               --replace-fail \
             'color: Colours.layer(Colours.palette.m3surfaceContainer, 2)' \
-            'color: Qt.alpha("#0a0a12", 0.30)
-    border.width: 1
-    border.color: Qt.alpha("#ffffff", 0.12)'
+            'color: "transparent"'
             substituteInPlace modules/sidebar/NotifDockList.qml \
               --replace-fail \
             'spacing: Tokens.spacing.small' \
