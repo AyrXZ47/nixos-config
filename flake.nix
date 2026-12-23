@@ -470,7 +470,7 @@ Rectangle {
         color: "transparent"
         radius: root.radius
         border.width: 1
-        border.color: "#FFE6EC"
+        border.color: "#FFB3C7"
     }
 
     Behavior on color {
@@ -524,7 +524,7 @@ ClippingRectangle {
         color: "transparent"
         radius: root.radius
         border.width: 1
-        border.color: "#FFE6EC"
+        border.color: "#FFB3C7"
     }
 
     Behavior on color {
@@ -560,11 +560,11 @@ Text {
     layer.enabled: neonActive
     layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowColor: "#ed1044"
+        shadowColor: "#ff1a4f"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 28
-        brightness: 0.75
+        blurMax: 44
+        brightness: 0.55
     }
 
     Behavior on color {
@@ -669,10 +669,10 @@ import Caelestia.Config' \
     layer.enabled: Colours.transparency.enabled
     layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowColor: "#ed1044"
+        shadowColor: "#ff1a4f"
         shadowOpacity: 1.0
         shadowBlur: 1.0
-        blurMax: 32
+        blurMax: 48
     }' \
               --replace-fail \
             '    implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)
@@ -684,7 +684,7 @@ import Caelestia.Config' \
         color: root.colour
         opacity: root.current === this ? 1 : 0' \
             '        font: metrics.font
-        color: "#FFE6EC"
+        color: "#FFB3C7"
         style: Text.Outline
         styleColor: "#ed1044"
         opacity: root.current === this ? 1 : 0'
@@ -705,11 +705,11 @@ import Caelestia.Config' \
             '            layer.enabled: effectScale > 0
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: "#ed1044"
+                shadowColor: "#ff1a4f"
                 shadowOpacity: 1.0 * lyric.effectScale
                 shadowBlur: 1.0 * lyric.effectScale
-                blurMax: 28
-                brightness: 0.75
+                blurMax: 44
+                brightness: 0.55
             }'
 
             # Figuritas indicadoras de workspace: de blanco a #ABF4FF.
