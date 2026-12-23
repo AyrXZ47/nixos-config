@@ -127,8 +127,8 @@ in
           -- en kitty (transparencia nativa + blur) y en las capas de
           -- Caelestia (transparency.enabled + layer_rule). `blur.enabled=true`
           -- es requisito de Hyprland para difuminar cualquier ventana/capa; el
-          -- catch-all apaga el blur en todas las demás. 4/2: menos blur pedido
-          -- por el dueño (antes 8/2; 12/3 costaba ~4 W con Obsidian
+          -- catch-all apaga el blur en todas las demás. 3/2: menos blur pedido
+          -- por el dueño (antes 4/2, y 8/2; 12/3 costaba ~4 W con Obsidian
           -- repintando, medido 2026-11-26). SUPER+B OFF deja blur 0, opacidad
           -- 1, sin glow/shadow, kitty opaca y Caelestia sin transparencia; ON
           -- restaura este default.
@@ -136,7 +136,7 @@ in
           inactive_opacity = 1.0,
           blur = {
             enabled = true,
-            size = 4,
+            size = 3,
             passes = 2,
             ignore_opacity = true,
           },
