@@ -81,8 +81,8 @@ def is_image(path: Path) -> bool:
     return path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 
 
-def fit_size(w: int, h: int, max_side: int | None) -> tuple[int, int]:
-    if max_side and max(w, h) > max_side:
+def fit_size(w: int, h: int, max_side: int) -> tuple[int, int]:
+    if max_side and max_side > 0 and max(w, h) > max_side:
         s = max_side / max(w, h)
         w, h = int(round(w * s)), int(round(h * s))
     return max(2, w // 2 * 2), max(2, h // 2 * 2)
@@ -351,7 +351,10 @@ def matte_video(inp: Path, out: Path, variant: str, max_size: int, downsample: f
             out = out.with_suffix(".mov")
     elif out.suffix.lower() not in (".mp4", ".mkv", ".webm", ".mov"):
         out = out.with_suffix(".mp4")
-    bg_color = parse_bg_color(bg) if not alpha else None
+    bg_t = None
+    if not alpha:
+        rgb_bg = parse_bg_color(bg)[0, 0, 0]
+        bg_t = torch.tensor(rgb_bg, dtype=torch.float32, device=device).view(3, 1, 1)
     out.parent.mkdir(parents=True, exist_ok=True)
     dec = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", str(inp), "-vf", f"scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
@@ -363,26 +366,30 @@ def matte_video(inp: Path, out: Path, variant: str, max_size: int, downsample: f
     n = 0
     rec = [None] * 4
     ratio = downsample if downsample else min(512.0 / max(w, h), 1.0)
+    frame_bytes = w * h * 3
     t0 = time.time()
     try:
         while True:
-            buf = dec.stdout.read(w * h * 3)
-            if len(buf) < w * h * 3:
+            buf = dec.stdout.read(frame_bytes)
+            if len(buf) < frame_bytes:
                 break
             arr = np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 3)
-            src = torch.from_numpy(arr).to(device).float().div_(255.0).permute(2, 0, 1).unsqueeze(0)
+            src = torch.from_numpy(arr).to(device, non_blocking=True)
+            src = src.permute(2, 0, 1).unsqueeze(0).float().div_(255.0)
             with torch.no_grad():
                 fgr, pha, *rec = model(src, *rec, ratio)
-            fgr = fgr[0].clamp(0, 1).permute(1, 2, 0).cpu().numpy()
-            pha = pha[0, 0].clamp(0, 1).cpu().numpy()[..., None]
-            if despill:
-                fgr = despill_rgb(fgr, despill)
-            if alpha:
-                rgba = np.concatenate([fgr, pha], axis=2)
-                enc.stdin.write(np.clip(rgba * 255.0 + 0.5, 0, 255).astype(np.uint8).tobytes())
-            else:
-                rgb = fgr * pha + bg_color * (1.0 - pha)
-                enc.stdin.write(np.clip(rgb * 255.0 + 0.5, 0, 255).astype(np.uint8).tobytes())
+                fgr = fgr[0].clamp(0, 1)
+                pha = pha[0, 0].clamp(0, 1)
+                if despill == "green":
+                    fgr[1] = torch.minimum(fgr[1], torch.maximum(fgr[0], fgr[2]))
+                elif despill == "blue":
+                    fgr[2] = torch.minimum(fgr[2], torch.maximum(fgr[0], fgr[1]))
+                if alpha:
+                    out_t = torch.cat([fgr, pha.unsqueeze(0)], dim=0)
+                else:
+                    out_t = fgr * pha + bg_t * (1.0 - pha)
+                out_u8 = out_t.mul(255.0).round_().clamp_(0, 255).to(torch.uint8).permute(1, 2, 0).contiguous()
+            enc.stdin.write(out_u8.cpu().numpy().tobytes())
             n += 1
             if n % 100 == 0:
                 eprint(f"aiv: {n} frames ({time.time() - t0:.0f}s)")
@@ -636,7 +643,7 @@ def main() -> None:
     q.add_argument("--model", choices=["auto", "rvm", "birefnet"], default="auto")
     q.add_argument("--variant", choices=["resnet", "mobilenet"], default="resnet")
     q.add_argument("--bg", help="#rrggbb, nombre CSS, r,g,b o ruta de imagen/video de fondo")
-    q.add_argument("--max-size", type=int, default=1920, help="lado mayor máximo para el matte de video (default 1920)")
+    q.add_argument("--max-size", type=int, default=0, help="lado mayor máximo para el matte de video (0 = resolución original; default)")
     q.add_argument("--downsample", type=float, default=None, help="downsample_ratio de RVM (default auto ~512px lado mayor)")
     q.add_argument("--despill", choices=["green", "blue"], default=None, help="limpiar derrame de fondo verde/azul")
     q.set_defaults(func=cmd_matte)

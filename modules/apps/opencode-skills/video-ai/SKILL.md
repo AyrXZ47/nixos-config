@@ -36,9 +36,10 @@ aiv matte foto.jpg --model rvm -o foto_matte.png     # más rápido, solo humano
 ```
 
 - **Video → RVM** (`--variant resnet`, default; `mobilenet` más liviano).
-  Procesa secuencialmente con memoria recurrente (sin parpadeo). `--max-size 1920`
-  por defecto; bajalo a 1280 para acelerar. `--despill green|blue` limpia
-  derrame de pantalla verde/azul.
+  Procesa secuencialmente con memoria recurrente (sin parpadeo). Conserva la
+  resolución original por defecto (`--max-size 0`); `--max-size 1920` achica
+  la salida si se busca velocidad. `--despill green|blue` limpia derrame de
+  pantalla verde/azul.
 - **Imagen → BiRefNet** (`--model birefnet`, default): segmenta cualquier
   objeto saliente. Corre en CPU porque a 1024 px no entra en los 8 GB de VRAM
   con el escritorio abierto; no lo pongas en video (usá RVM). `--model auto`
