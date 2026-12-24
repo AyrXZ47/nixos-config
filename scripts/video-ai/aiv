@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# aiv — launcher para el stack local de edición de video con IA.
+# Usa el venv ROCm de ComfyUI (torch 2.13 + RX 7600) y las libs de Nix que
+# necesita (zstd/libstdc++/zlib), pineadas como GC roots en comfyui/roots.
+set -euo pipefail
+
+BASE="$HOME/.local/share/comfyui"
+LP=""
+for d in "$BASE"/roots/*; do
+  [ -d "$d/lib" ] && LP="${LP:+$LP:}$d/lib"
+done
+export LD_LIBRARY_PATH="${LP}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
+export TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+
+exec "$BASE/venv/bin/python" "$(dirname "$(readlink -f "$0")")/aiv.py" "$@"

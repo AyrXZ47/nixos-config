@@ -61,7 +61,7 @@ chmod +x $out/bin/mixxx
 in
 {
   # El MPRIS falso de Mixxx vive en Home Manager (servicio de usuario).
-  home-manager.users.yovick.imports = [ ./mixxx-mpris.nix ];
+  home-manager.users.yovick.imports = [ ./mixxx-mpris.nix ./video-ai.nix ];
 
   environment.systemPackages = with pkgs; [
     # Graphics & Design
