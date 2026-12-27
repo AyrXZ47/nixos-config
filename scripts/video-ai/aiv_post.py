@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 HOME = Path.home()
 STYLE = HOME / ".local/share/video-ai/style"
+DEFAULT_LUT = STYLE / "cinematic_soft.cube"
 INTER = "/nix/store/35vk7p1yhsnndrjrh4p5nmzm0w45l2b0-inter-4.1/share/fonts/truetype/InterVariable.ttf"
 WHISPER_MODEL = HOME / "whisper.cpp/models/ggml-large-v3.bin"
 WHISPER_VAD = HOME / "whisper.cpp/models/ggml-silero-v6.2.0.bin"
@@ -170,20 +171,103 @@ def stamp(t):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
+# ── Grade (LUT + vibrance + sharpen) ───────────────────────────────────────
+
+def prepare_lut(lut: Path, strength: float, workdir: Path) -> Path:
+    """Mezcla la LUT con la identidad según intensity (0..1) y escribe un .cube temporal."""
+    if strength >= 0.999:
+        return lut
+    raw = lut.read_text(encoding="utf-8", errors="replace").splitlines()
+    size = None
+    dmin, dmax = [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]
+    entries = []
+    for ln in raw:
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        up = s.upper()
+        if up.startswith("LUT_3D_SIZE"):
+            size = int(s.split()[-1])
+        elif up.startswith("DOMAIN_MIN"):
+            dmin = [float(x) for x in s.split()[1:4]]
+        elif up.startswith("DOMAIN_MAX"):
+            dmax = [float(x) for x in s.split()[1:4]]
+        elif up.startswith(("TITLE", "LUT_1D_SIZE")):
+            continue
+        else:
+            parts = s.split()
+            if len(parts) >= 3:
+                try:
+                    entries.append(tuple(float(x) for x in parts[:3]))
+                except ValueError:
+                    continue
+    if not size or len(entries) != size ** 3:
+        raise ValueError(f"LUT inválida: {lut} (esperaba {size**3 if size else '?'} entradas, hay {len(entries)})")
+    k = max(0.0, min(1.0, strength))
+    out = ["TITLE \"AIV grade\"", f"LUT_3D_SIZE {size}",
+           f"DOMAIN_MIN {dmin[0]} {dmin[1]} {dmin[2]}",
+           f"DOMAIN_MAX {dmax[0]} {dmax[1]} {dmax[2]}"]
+    idx = 0
+    for b_i in range(size):
+        b0 = dmin[2] + (dmax[2] - dmin[2]) * b_i / (size - 1)
+        for g_i in range(size):
+            g0 = dmin[1] + (dmax[1] - dmin[1]) * g_i / (size - 1)
+            for r_i in range(size):
+                r0 = dmin[0] + (dmax[0] - dmin[0]) * r_i / (size - 1)
+                r, g, b = entries[idx]
+                idx += 1
+                out.append(f"{r0 + (r - r0) * k:.6f} {g0 + (g - g0) * k:.6f} {b0 + (b - b0) * k:.6f}")
+    path = workdir / f"grade_{lut.stem}_{k:.2f}.cube"
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return path
+
+
+def resolve_lut(lut, strength: float, workdir: Path):
+    if not lut or str(lut).lower() in ("none", "no", "off"):
+        return None
+    p = Path(lut).expanduser()
+    if not p.exists():
+        eprint(f"aiv-post: aviso: no existe LUT {p}; exporto sin LUT")
+        return None
+    return prepare_lut(p, strength, workdir)
+
+
+def grade_chain(lut_path, vibrance: float, sharpen: float) -> list[str]:
+    parts = []
+    if lut_path is not None:
+        esc = str(lut_path).replace("\\", "\\\\").replace("'", "\\'")
+        parts.append(f"lut3d=file='{esc}':interp=tetrahedral")
+    if vibrance:
+        parts.append(f"vibrance=intensity={vibrance:.3f}")
+    if sharpen:
+        parts.append(f"unsharp=5:5:{sharpen:.3f}:5:5:0")
+    return parts
+
+
 # ── 2K YouTube ─────────────────────────────────────────────────────────────
 
-def export_youtube(video: Path, outdir: Path, crf=15):
+def export_youtube(video: Path, outdir: Path, crf=15, grade=True, lut=DEFAULT_LUT,
+                   lut_strength=0.65, vibrance=0.20, sharpen=0.25, supersample=False):
     out = outdir / "youtube_2k.mp4"
     info = probe(video)
-    vf = "scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,setsar=1,format=yuv420p"
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", vf,
-           "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-profile:v", "high", "-level", "5.1",
-           "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2", "-movflags", "+faststart"]
-    if info["audio"]:
-        cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=7", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2"]
-    cmd += ["-map", "0:v:0"] + (["-map", "0:a:0"] if info["audio"] else []) + [str(out)]
-    run(cmd)
-    print(f"OK YouTube 2K: {out} ({out.stat().st_size/1e6:.0f} MB)")
+    W, H = 2560, 1440
+    gw, gh = (W * 2, H * 2) if supersample else (W, H)
+    with tempfile.TemporaryDirectory(prefix="aiv-grade-") as td:
+        lut_path = resolve_lut(lut, lut_strength, Path(td)) if grade else None
+        vf = [f"scale={gw}:{gh}:force_original_aspect_ratio=increase,crop={gw}:{gh}", "setsar=1"]
+        if grade:
+            vf += grade_chain(lut_path, vibrance, sharpen)
+        if supersample:
+            vf.append(f"scale={W}:{H}:flags=lanczos")
+        vf.append("format=yuv420p")
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", ",".join(vf),
+               "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-profile:v", "high", "-level", "5.1",
+               "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2", "-movflags", "+faststart"]
+        if info["audio"]:
+            cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=7", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2"]
+        cmd += ["-map", "0:v:0"] + (["-map", "0:a:0"] if info["audio"] else []) + [str(out)]
+        run(cmd)
+    print(f"OK YouTube 2K ({'grade' if grade else 'sin grade'}): {out} ({out.stat().st_size/1e6:.0f} MB)")
     return out
 
 
@@ -474,7 +558,8 @@ def select_clips(words, duration, n=3, min_len=18.0, max_len=38.0):
     return chosen
 
 
-def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, lang="es", max_len=38.0):
+def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, lang="es", max_len=38.0,
+                      grade=True, lut=DEFAULT_LUT, lut_strength=0.65, vibrance=0.20, sharpen=0.25):
     social = outdir / "social"
     social.mkdir(parents=True, exist_ok=True)
     info = probe(video)
@@ -492,37 +577,41 @@ def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, l
             chosen.append((s, e, txt))
     else:
         chosen = select_clips(words, info["dur"], n=n, max_len=max_len)
-    outs = []
-    for idx, (s, e, text) in enumerate(chosen, 1):
-        dur = e - s
-        if dur < 4:
-            continue
-        ass = social / f"short_{idx:02d}.ass"
-        if not build_clip_ass(words, s, e, ass, lang):
-            continue
-        tag_text = re.sub(r"[^\wÁÉÍÓÚÜÑáéíóúüñ ?!]", "", text).strip()
-        tag_text = " ".join(tag_text.split()[:5]).upper() or f"CLIP {idx}"
-        tag_png = social / f"short_{idx:02d}_tag.png"
-        make_vertical_tag(tag_text, tag_png)
-        out = social / f"short_{idx:02d}.mp4"
-        fc = (
-            "[0:v]trim=start=0:end={dur:.3f},setpts=PTS-STARTPTS,split[bgs][fgs];"
-            "[bgs]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:2,eq=brightness=-0.26:saturation=0.75[bg];"
-            "[fgs]scale=1080:-2:flags=lanczos[fg];"
-            "[bg][fg]overlay=(W-w)/2:500:shortest=1[main];"
-            "[main][1:v]overlay=0:0:format=auto[tagged];"
-            "[tagged]ass={ass},format=yuv420p[v]"
-        ).format(dur=dur, ass=ass.name)
-        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{s:.3f}", "-t", f"{dur:.3f}", "-i", str(video),
-               "-loop", "1", "-framerate", "30", "-t", f"{dur:.3f}", "-i", str(tag_png),
-               "-filter_complex", fc, "-map", "[v]"]
-        if info["audio"]:
-            cmd += ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
-        cmd += ["-t", f"{dur:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "17",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
-        run(cmd, cwd=str(social))
-        outs.append(out)
-        print(f"OK social clip {idx}: {out} ({dur:.1f}s) tag={tag_text}")
+    with tempfile.TemporaryDirectory(prefix="aiv-grade-") as gtd:
+        lut_path = resolve_lut(lut, lut_strength, Path(gtd)) if grade else None
+        gparts = grade_chain(lut_path, vibrance, sharpen) if grade else []
+        grade_str = ("," + ",".join(gparts)) if gparts else ""
+        outs = []
+        for idx, (s, e, text) in enumerate(chosen, 1):
+            dur = e - s
+            if dur < 4:
+                continue
+            ass = social / f"short_{idx:02d}.ass"
+            if not build_clip_ass(words, s, e, ass, lang):
+                continue
+            tag_text = re.sub(r"[^\wÁÉÍÓÚÜÑáéíóúüñ ?!]", "", text).strip()
+            tag_text = " ".join(tag_text.split()[:5]).upper() or f"CLIP {idx}"
+            tag_png = social / f"short_{idx:02d}_tag.png"
+            make_vertical_tag(tag_text, tag_png)
+            out = social / f"short_{idx:02d}.mp4"
+            fc = (
+                "[0:v]trim=start=0:end={dur:.3f},setpts=PTS-STARTPTS,split[bgs][fgs];"
+                "[bgs]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:2,eq=brightness=-0.26:saturation=0.75[bg];"
+                "[fgs]scale=1080:-2:flags=lanczos{grade}[fg];"
+                "[bg][fg]overlay=(W-w)/2:500:shortest=1[main];"
+                "[main][1:v]overlay=0:0:format=auto[tagged];"
+                "[tagged]ass={ass},format=yuv420p[v]"
+            ).format(dur=dur, ass=ass.name, grade=grade_str)
+            cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{s:.3f}", "-t", f"{dur:.3f}", "-i", str(video),
+                   "-loop", "1", "-framerate", "30", "-t", f"{dur:.3f}", "-i", str(tag_png),
+                   "-filter_complex", fc, "-map", "[v]"]
+            if info["audio"]:
+                cmd += ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+            cmd += ["-t", f"{dur:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "17",
+                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+            run(cmd, cwd=str(social))
+            outs.append(out)
+            print(f"OK social clip {idx}: {out} ({dur:.1f}s) tag={tag_text}")
     return outs
 
 
@@ -543,6 +632,12 @@ def main():
     q.add_argument("--no-chapters", action="store_true")
     q.add_argument("--lang", default="es")
     q.add_argument("--crf", type=int, default=15)
+    q.add_argument("--no-grade", action="store_true", help="no aplicar LUT/vibrance/sharpen")
+    q.add_argument("--lut", default=str(DEFAULT_LUT), help="LUT .cube del grade (default: style/cinematic_soft.cube; 'none' la desactiva)")
+    q.add_argument("--lut-strength", type=float, default=0.65, help="intensidad de la LUT 0..1 (default 0.65)")
+    q.add_argument("--vibrance", type=float, default=0.20, help="vibrance (default 0.20; rango seguro 0.15-0.25)")
+    q.add_argument("--sharpen", type=float, default=0.25, help="unsharp luma (default 0.25; rango seguro 0.2-0.3)")
+    q.add_argument("--supersample", action="store_true", help="renderizar filtros a 2x y bajar con Lanczos (lento)")
     a = ap.parse_args()
     inp = Path(a.input).expanduser().resolve()
     if inp.suffix.lower() == ".mlt":
@@ -551,13 +646,18 @@ def main():
         sys.exit(f"no existe: {inp}")
     outdir = Path(a.out_dir).expanduser().resolve()
     outdir.mkdir(parents=True, exist_ok=True)
-    export_youtube(inp, outdir, a.crf)
+    grade = not a.no_grade
+    lut = None if a.lut.lower() in ("none", "no", "off", "") else a.lut
+    export_youtube(inp, outdir, a.crf, grade=grade, lut=lut, lut_strength=a.lut_strength,
+                   vibrance=a.vibrance, sharpen=a.sharpen, supersample=a.supersample)
     if not a.no_thumbnail:
         make_thumbnail(inp, outdir, a.title, a.face_time, a.portrait)
     if not a.no_chapters:
         make_chapters(inp, outdir, a.title, Path(a.srt).expanduser().resolve() if a.srt else None, a.lang)
     if not a.no_social:
-        make_social_clips(inp, outdir, n=a.social_clips, segments=a.segments, srt=Path(a.srt).expanduser().resolve() if a.srt else None, lang=a.lang)
+        make_social_clips(inp, outdir, n=a.social_clips, segments=a.segments, srt=Path(a.srt).expanduser().resolve() if a.srt else None,
+                          lang=a.lang, grade=grade, lut=lut, lut_strength=a.lut_strength,
+                          vibrance=a.vibrance, sharpen=a.sharpen)
 
 
 if __name__ == "__main__":

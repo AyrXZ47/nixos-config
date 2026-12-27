@@ -25,7 +25,7 @@ aiv doctor
   `aiv` y `aiv-post` (matte, audio, transcripción, etc.).
 - `~/.local/share/video-ai/venv-enhance` — Resemble Enhance (realce de voz).
 - `~/.local/share/video-ai/venv-tts` — ZONOS3-Mini (clonación de voz) +
-  transformers main + OmniVoice (experimental).
+  transformers main. OmniVoice se probó y se descartó (salida robótica/ruidosa).
 - Modelos/pesos: `~/.local/share/video-ai/models`, `~/.local/share/video-ai/hf`
   (HF_HOME fijado ahí; `~/.cache/huggingface` es symlink), RVM en
   `~/.local/share/video-ai/models/rvm`, BiRefNet en
@@ -81,7 +81,13 @@ aiv-post youtube master.mp4 \
 
 Genera de un jalón:
 - `entrega_mi_video/youtube_2k.mp4` — **2560×1440**, H.264 High CRF 15, audio
-  AAC 320k normalizado a -14 LUFS (sin subtítulos quemados).
+  AAC 320k normalizado a -14 LUFS (sin subtítulos quemados). Aplica por
+  defecto el grade del canal: LUT `style/cinematic_soft.cube` al 0.65 +
+  vibrance 0.20 + unsharp 0.25. Opciones: `--no-grade` para desactivarlo,
+  `--lut ruta.cube`, `--lut-strength`, `--vibrance`, `--sharpen`, y
+  `--supersample` (renderiza filtros a 2x y baja con Lanczos; lento, solo si
+  hace falta suavizar bordes de gráficos). Si el master de Shotcut ya viene
+  graduado, exportá con `--no-grade` para no duplicar el look.
 - `entrega_mi_video/thumbnail_youtube.jpg` — 1280×720 con la cara del creador
   (usa por defecto `portrait/creator.png`; opciones `--portrait ruta.png` o
   `--face-time 12` para extraer un frame del video y mattear con RVM).
@@ -90,11 +96,11 @@ Genera de un jalón:
   YouTube (`00:00 Inicio`, `00:31 ...`). Revisar títulos y ajustar si hace
   falta; `--srt` evita transcribir de nuevo y da los tiempos buenos.
 - `entrega_mi_video/social/short_01.mp4 ...` — clips verticales
-  **1080×1920, 30 fps**, con fondo blur, video principal 16:9, tag superior,
-  y **subtítulos dinámicos palabra por palabra** (pop/fade, colores por
-  keyword). `--segments "12-38;70-95"` fuerza cortes; `--social-clips N`
-  elige los N mejores automáticamente. Los clips sociales sí llevan
-  subtítulos dinámicos; el de YouTube **no**.
+  **1080×1920, 30 fps**, con fondo blur, video principal 16:9 (también
+  graduado con el mismo look), tag superior, y **subtítulos dinámicos palabra
+  por palabra** (pop/fade, colores por keyword). `--segments "12-38;70-95"`
+  fuerza cortes; `--social-clips N` elige los N mejores automáticamente. Los
+  clips sociales sí llevan subtítulos dinámicos; el de YouTube **no**.
 
 Verificar siempre `.mp4` con `ffprobe` (resolución/duración/audio) y mirar al
 menos un frame de la portada y de un clip social antes de reportar.
@@ -150,8 +156,9 @@ aiv-voice-clone "..." --ref-audio ~/.local/share/video-ai/voice/ref_raw.wav -o v
 - Usa por defecto el perfil `voice/ref_raw.wav`; para mejorar el clon,
   reemplazarlo por 15–40 s de voz limpia (sin música/ruido) y actualizar
   `voice/profile.txt`. `--speaker-cfg-scale > 1` no recomendado (puede degradar).
-- OmniVoice 0.2.1 está instalado en el mismo venv como alternativa
-  experimental (24 kHz, pesos CC-BY-NC, no usar para monetización).
+- OmniVoice 0.2.1 se probó y se descartó por calidad (voz robótica/ruidosa,
+  24 kHz, pesos CC-BY-NC): no usarlo ni como alternativa; ZONOS3-Mini es el
+  único clonador validado.
 - **Nunca** clonar una voz sin consentimiento; el usuario solo usa su propia voz.
 
 ### Upscale y ComfyUI

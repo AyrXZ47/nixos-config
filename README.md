@@ -272,12 +272,13 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   uno en su venv bajo `~/.local/share/video-ai` (sin tocar Nix/torch). El
   flujo "tú montas en Shotcut, yo automatizo" usa `aiv-post youtube master.mp4
   --out-dir entrega --title "..."` para exportar YouTube 2K sin subtítulos
-  quemados, portada 1280×720 con la cara del creador, capítulos con timestamps
-  y clips verticales 1080×1920 con subtítulos dinámicos; `aiv-tag` reutiliza el
-  kit de estilo (`~/.local/share/video-ai/style`). Los pesos y venvs viven en
-  `~/.local/share/video-ai` y `~/.local/share/comfyui`, fuera del cierre Nix;
-  `aiv doctor` verifica lo básico. La receta completa está en la skill
-  `video-ai`.
+  quemados (con grade automático: LUT del kit + vibrance + sharpen; `--no-grade`
+  lo desactiva), portada 1280×720 con la cara del creador, capítulos con
+  timestamps y clips verticales 1080×1920 con subtítulos dinámicos; `aiv-tag`
+  reutiliza el kit de estilo (`~/.local/share/video-ai/style`). Los pesos y
+  venvs viven en `~/.local/share/video-ai` y `~/.local/share/comfyui`, fuera
+  del cierre Nix; `aiv doctor` verifica lo básico. La receta completa está en
+  la skill `video-ai`.
 - **MCPs livianos**: `context7` (docs de librerías) y `gh_grep` (búsqueda de
   código en GitHub) por HTTP, sin proceso local; `duckduckgo` local empaquetado
   en Nix (sin `uvx` en runtime) para búsqueda web y fetch sin API key ni costo.
