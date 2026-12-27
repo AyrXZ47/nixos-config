@@ -83,16 +83,17 @@ Genera de un jalón:
 - `entrega_mi_video/youtube_2k.mp4` — **2560×1440**, H.264 High VAAPI
   (`h264_vaapi`, GPU, QP 20) por defecto, audio AAC 320k normalizado a
   -14 LUFS (sin subtítulos quemados). `--encoder hevc_vaapi` para HEVC GPU,
-  `--encoder x264` para CPU lento, `--qp` ajusta calidad VAAPI. Aplica por
-  defecto el look real del canal: **LUT FilmBoost10** del kit
-  (`style/Lutify.me-FilmBoost10-Rec709-to-Rec709.cube`) al **100%** (en
-  Shotcut el filtro LUT (3D) no tiene intensidad, siempre va 100%).
-  Vibrance y sharpen quedan **0** por defecto (en Shotcut Vibrance nace en 0;
-  Sharpen frei0r nace en 50/50 si se agrega): usar `--vibrance` / `--sharpen`
-  solo si se quiere extra, o `--no-grade` si el master ya viene graduado de
-  Shotcut (evita duplicar la LUT). Opciones: `--lut ruta.cube`,
-  `--lut-strength 1.0`, `--supersample` (2x + Lanczos, lento).
-  Todo corre con `nice` para no trabar Shotcut mientras exporta.
+  `--encoder x264` para CPU lento, `--qp` ajusta calidad VAAPI. El usuario solo
+  hace los cortes en Shotcut: **el acabado lo decide y aplica el agente**.
+  Default curado en `aiv-post`: **LUT FilmBoost10** del kit
+  (`style/Lutify.me-FilmBoost10-Rec709-to-Rec709.cube`) al **75%**, vibrance
+  **0.15**, sharpen **0.20**, y supersampling **auto** (2x + Lanczos si el
+  master es menor a 2K; un master 4K→2K ya es downscale real). Ajustar por
+  video con `--lut`, `--lut-strength`, `--vibrance`, `--sharpen`,
+  `--supersample auto|on|off`; `--no-grade` solo si el master ya trae filtros.
+  Si el master viene en baja resolución y falta detalle real, correr antes
+  `aiv upscale` (Real-ESRGAN Vulkan GPU). Todo corre con `nice` para no trabar
+  Shotcut mientras exporta.
 - `entrega_mi_video/thumbnail_youtube.jpg` — 1280×720 con la cara del creador
   (usa por defecto `portrait/creator.png`; opciones `--portrait ruta.png` o
   `--face-time 12` para extraer un frame del video y mattear con RVM).

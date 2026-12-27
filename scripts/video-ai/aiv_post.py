@@ -279,15 +279,24 @@ def choose_encoder(requested: str, device: str) -> str:
 # ── 2K YouTube ─────────────────────────────────────────────────────────────
 
 def export_youtube(video: Path, outdir: Path, crf=15, grade=True, lut=DEFAULT_LUT,
-                   lut_strength=1.0, vibrance=0.0, sharpen=0.0, supersample=False,
+                   lut_strength=0.75, vibrance=0.15, sharpen=0.20, supersample="auto",
                    encoder="auto", vaapi_device=VAAPI_DEVICE, qp=20):
     out = outdir / "youtube_2k.mp4"
     info = probe(video)
     enc = choose_encoder(encoder, vaapi_device)
     is_vaapi = enc in ("h264_vaapi", "hevc_vaapi")
     W, H = 2560, 1440
-    gw, gh = (W * 2, H * 2) if supersample else (W, H)
-    need_scale = supersample or info["w"] != W or info["h"] != H
+    if supersample == "auto":
+        # 4K→2K ya es downscale real (supersampling); si el master es menor que 2K,
+        # filtramos a 2x y bajamos con Lanczos.
+        ss = info["w"] < W or info["h"] < H
+    else:
+        ss = supersample == "on"
+    gw, gh = (W * 2, H * 2) if ss else (W, H)
+    need_scale = ss or info["w"] != W or info["h"] != H
+    if info["w"] < W or info["h"] < H:
+        eprint(f"aiv-post: aviso: master {info['w']}x{info['h']} < {W}x{H}; supersampling auto={ss}. "
+               f"Si falta detalle real, correr `aiv upscale` (Real-ESRGAN GPU) antes.")
     with tempfile.TemporaryDirectory(prefix="aiv-grade-") as td:
         lut_path = resolve_lut(lut, lut_strength, Path(td)) if grade else None
         vf = []
@@ -296,7 +305,7 @@ def export_youtube(video: Path, outdir: Path, crf=15, grade=True, lut=DEFAULT_LU
         vf.append("setsar=1")
         if grade:
             vf += grade_chain(lut_path, vibrance, sharpen)
-        if supersample:
+        if ss:
             vf.append(f"scale={W}:{H}:flags=lanczos")
         vf.append("format=nv12,hwupload" if is_vaapi else "format=yuv420p")
         cmd = ["ffmpeg", "-y", "-v", "error"]
@@ -609,7 +618,7 @@ def select_clips(words, duration, n=3, min_len=18.0, max_len=38.0):
 
 
 def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, lang="es", max_len=38.0,
-                      grade=True, lut=DEFAULT_LUT, lut_strength=1.0, vibrance=0.0, sharpen=0.0,
+                      grade=True, lut=DEFAULT_LUT, lut_strength=0.75, vibrance=0.15, sharpen=0.20,
                       encoder="auto", vaapi_device=VAAPI_DEVICE, qp=20):
     social = outdir / "social"
     social.mkdir(parents=True, exist_ok=True)
@@ -698,10 +707,11 @@ def main():
     q.add_argument("--crf", type=int, default=15, help="calidad libx264 CPU (default 15)")
     q.add_argument("--no-grade", action="store_true", help="no aplicar LUT/vibrance/sharpen (si el master ya viene graduado de Shotcut)")
     q.add_argument("--lut", default=str(DEFAULT_LUT), help="LUT .cube (default: FilmBoost10 del kit; 'none' la desactiva)")
-    q.add_argument("--lut-strength", type=float, default=1.0, help="intensidad de la LUT 0..1 (default 1.0, como Shotcut)")
-    q.add_argument("--vibrance", type=float, default=0.0, help="vibrance extra opcional (default 0 = sin efecto)")
-    q.add_argument("--sharpen", type=float, default=0.0, help="unsharp luma extra opcional (default 0 = sin efecto)")
-    q.add_argument("--supersample", action="store_true", help="renderizar filtros a 2x y bajar con Lanczos (lento)")
+    q.add_argument("--lut-strength", type=float, default=0.75, help="intensidad de la LUT 0..1 (default 0.75: FilmBoost10 sin saturar)")
+    q.add_argument("--vibrance", type=float, default=0.15, help="vibrance (default 0.15, sutil)")
+    q.add_argument("--sharpen", type=float, default=0.20, help="unsharp luma (default 0.20, sutil)")
+    q.add_argument("--supersample", choices=["auto", "on", "off"], default="auto",
+                   help="auto (default): 2x si el master es menor a 2K; on=forzar 2x; off=no")
     q.add_argument("--encoder", choices=["auto", "h264_vaapi", "hevc_vaapi", "x264"], default="auto",
                    help="codec de video: auto=GPU VAAPI h264 si existe (default), x264=CPU lento")
     q.add_argument("--qp", type=int, default=20, help="QP para VAAPI (default 20; menor=mejor/más pesado)")

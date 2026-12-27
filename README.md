@@ -273,8 +273,9 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   flujo "tú montas en Shotcut, yo automatizo" usa `aiv-post youtube master.mp4
   --out-dir entrega --title "..."` para exportar YouTube 2K con encode VAAPI en
   GPU por defecto (`h264_vaapi`; `hevc_vaapi` o `x264` opcionales), sin
-  subtítulos quemados, grade automático con la LUT FilmBoost10 del kit al
-  100% (`--no-grade` si el master ya viene graduado), portada 1280×720 con la
+  subtítulos quemados, acabado automático curado por el agente (FilmBoost10 al
+  75%, vibrance 0.15, sharpen 0.20 y supersampling auto; `--no-grade` si el
+  master ya trae filtros), portada 1280×720 con la
   cara del creador, capítulos con timestamps y clips verticales 1080×1920 con
   subtítulos dinámicos; `aiv-tag` reutiliza el kit de estilo
   (`~/.local/share/video-ai/style`). Los pesos y venvs viven en
