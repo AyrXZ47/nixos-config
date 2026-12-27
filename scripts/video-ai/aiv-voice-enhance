@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# aiv-voice-enhance — restauración/realce de voz local (Resemble Enhance en GPU ROCm).
+set -euo pipefail
+BASE="$HOME/.local/share/video-ai"
+LP=""
+for d in "$HOME/.local/share/comfyui/roots"/*; do
+  [ -d "$d/lib" ] && LP="${LP:+$LP:}$d/lib"
+done
+export LD_LIBRARY_PATH="${LP}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
+export TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+export HF_HOME="$BASE/hf"
+export PYTHONPATH="$BASE/enhance${PYTHONPATH:+:$PYTHONPATH}"
+exec "$BASE/venv-enhance/bin/python" "$(dirname "$(readlink -f "$0")")/voice_enhance.py" "$@"

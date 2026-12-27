@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# aiv-tag — crea una tag PNG con el estilo del canal (Inter bold, cristal, acento neón).
+set -euo pipefail
+exec python3 "$(dirname "$(readlink -f "$0")")/style_kit.py" "$@"

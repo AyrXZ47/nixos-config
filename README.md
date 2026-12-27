@@ -261,15 +261,23 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   `~/.config/opencode/skills/`. Se actualizan cambiando el `rev` y el `hash`;
   no se clonan en cada repo. También instala los comandos `/ponytail*`.
 - **Producción audiovisual con IA (`aiv`)**: CLI local en `scripts/video-ai/`
-  (enlazado a `~/.local/bin/aiv`) y skill `video-ai` en
+  (paquete `video-ai-scripts` instalado en `~/.local/bin`) y skill `video-ai` en
   `modules/apps/opencode-skills/`. Hace matting con RVM en GPU para video
   (resnet50 TorchScript, memoria recurrente) y BiRefNet en CPU para imágenes,
   transcripción/subtítulos con Whisper large-v3 Vulkan, auto-cut por pausas,
   composición con ffmpeg, upscale Real-ESRGAN Vulkan y arranque/parada de
-  ComfyUI (`aiv comfy start|stop|status`). Los pesos y el venv ROCm (torch
-  2.13) viven en `~/.local/share/video-ai` y `~/.local/share/comfyui`, fuera
-  del cierre Nix; `aiv doctor` verifica todo. La receta completa está en la
-  skill `video-ai`.
+  ComfyUI (`aiv comfy start|stop|status`). Suma voz local: realce con
+  **Resemble Enhance** en GPU (`aiv-voice-enhance`, MIT) y clonación con
+  **ZONOS3-Mini** (`aiv-voice-clone`, Apache-2.0, 44.1 kHz, 43 idiomas), cada
+  uno en su venv bajo `~/.local/share/video-ai` (sin tocar Nix/torch). El
+  flujo "tú montas en Shotcut, yo automatizo" usa `aiv-post youtube master.mp4
+  --out-dir entrega --title "..."` para exportar YouTube 2K sin subtítulos
+  quemados, portada 1280×720 con la cara del creador, capítulos con timestamps
+  y clips verticales 1080×1920 con subtítulos dinámicos; `aiv-tag` reutiliza el
+  kit de estilo (`~/.local/share/video-ai/style`). Los pesos y venvs viven en
+  `~/.local/share/video-ai` y `~/.local/share/comfyui`, fuera del cierre Nix;
+  `aiv doctor` verifica lo básico. La receta completa está en la skill
+  `video-ai`.
 - **MCPs livianos**: `context7` (docs de librerías) y `gh_grep` (búsqueda de
   código en GitHub) por HTTP, sin proceso local; `duckduckgo` local empaquetado
   en Nix (sin `uvx` en runtime) para búsqueda web y fetch sin API key ni costo.

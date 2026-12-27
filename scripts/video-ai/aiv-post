@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# aiv-post — export final YouTube 2K + thumbnail con cara + capítulos + clips sociales 1080.
+set -euo pipefail
+exec python3 "$(dirname "$(readlink -f "$0")")/aiv_post.py" "$@"
