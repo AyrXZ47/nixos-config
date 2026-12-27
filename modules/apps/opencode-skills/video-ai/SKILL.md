@@ -80,14 +80,19 @@ aiv-post youtube master.mp4 \
 ```
 
 Genera de un jalón:
-- `entrega_mi_video/youtube_2k.mp4` — **2560×1440**, H.264 High CRF 15, audio
-  AAC 320k normalizado a -14 LUFS (sin subtítulos quemados). Aplica por
-  defecto el grade del canal: LUT `style/cinematic_soft.cube` al 0.65 +
-  vibrance 0.20 + unsharp 0.25. Opciones: `--no-grade` para desactivarlo,
-  `--lut ruta.cube`, `--lut-strength`, `--vibrance`, `--sharpen`, y
-  `--supersample` (renderiza filtros a 2x y baja con Lanczos; lento, solo si
-  hace falta suavizar bordes de gráficos). Si el master de Shotcut ya viene
-  graduado, exportá con `--no-grade` para no duplicar el look.
+- `entrega_mi_video/youtube_2k.mp4` — **2560×1440**, H.264 High VAAPI
+  (`h264_vaapi`, GPU, QP 20) por defecto, audio AAC 320k normalizado a
+  -14 LUFS (sin subtítulos quemados). `--encoder hevc_vaapi` para HEVC GPU,
+  `--encoder x264` para CPU lento, `--qp` ajusta calidad VAAPI. Aplica por
+  defecto el look real del canal: **LUT FilmBoost10** del kit
+  (`style/Lutify.me-FilmBoost10-Rec709-to-Rec709.cube`) al **100%** (en
+  Shotcut el filtro LUT (3D) no tiene intensidad, siempre va 100%).
+  Vibrance y sharpen quedan **0** por defecto (en Shotcut Vibrance nace en 0;
+  Sharpen frei0r nace en 50/50 si se agrega): usar `--vibrance` / `--sharpen`
+  solo si se quiere extra, o `--no-grade` si el master ya viene graduado de
+  Shotcut (evita duplicar la LUT). Opciones: `--lut ruta.cube`,
+  `--lut-strength 1.0`, `--supersample` (2x + Lanczos, lento).
+  Todo corre con `nice` para no trabar Shotcut mientras exporta.
 - `entrega_mi_video/thumbnail_youtube.jpg` — 1280×720 con la cara del creador
   (usa por defecto `portrait/creator.png`; opciones `--portrait ruta.png` o
   `--face-time 12` para extraer un frame del video y mattear con RVM).
@@ -107,6 +112,13 @@ menos un frame de la portada y de un clip social antes de reportar.
 
 ## Flujo A/B: edición y apoyo técnico
 
+### Velocidad / GPU primero
+- `aiv compose`, `aiv autocut`, `aiv upscale` y `aiv matte --bg ...` codifican con
+  **h264_vaapi** (GPU) por defecto si existe `/dev/dri/renderD128`; si no, caen a
+  libx264. `aiv-post` igual (`h264_vaapi`, `--encoder hevc_vaapi|x264`). Todo
+  corre con `nice -n 10` para no tumbar la UI de Shotcut. No lanzar encodes CPU
+  masivos (x265/VP9/x264) mientras el usuario edita.
+
 ### Matting (fondo transparente)
 ```bash
 aiv matte video.mp4 -o video_matte.mov                  # RVM GPU, alpha ProRes 4444
@@ -123,6 +135,15 @@ aiv matte foto.jpg --model rvm -o foto_matte.png
   máscara estática de gear + alpha RVM).
 - `aiv compose fg_alpha.mov fondo out.mp4` superpone; el `.mov` alpha se puede
   poner en V2 sobre un fondo en Shotcut.
+- **Intermedios ligeros para editar**: ProRes 4444 4K con alpha pesa ~30 GB por
+  10 min y se decodifica en CPU (traba Shotcut). Para transparente compatible
+  con Shotcut/MLT usar **VP9 alpha WebM 2K** (`aiv matte ... -o out.webm`, o
+  `-c:v libvpx-vp9 -pix_fmt yuva420p -crf 30`): ~100x más liviano y MLT
+  conserva el alfa (verificado con melt). Ojo: VP9 se codifica en CPU (no hay
+  encoder alpha en VAAPI); correrlo con `nice`/pocos hilos o de noche. HEVC
+  alpha de x265 es chico y ffmpeg lo lee, pero MLT/Shotcut pierde el alfa: no
+  usarlo para editar. Para clips opacos (stock, capturas, masters) usar
+  H.264/HEVC VAAPI (GPU).
 
 ### Transcripción, auto-cut y subtítulos
 ```bash

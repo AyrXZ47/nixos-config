@@ -7,6 +7,7 @@ capítulos con timestamps, y clips verticales 1080x1920 con subtítulos dinámic
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import re
@@ -22,7 +23,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 HOME = Path.home()
 STYLE = HOME / ".local/share/video-ai/style"
-DEFAULT_LUT = STYLE / "cinematic_soft.cube"
+DEFAULT_LUT = STYLE / "Lutify.me-FilmBoost10-Rec709-to-Rec709.cube"
+VAAPI_DEVICE = "/dev/dri/renderD128"
 INTER = "/nix/store/35vk7p1yhsnndrjrh4p5nmzm0w45l2b0-inter-4.1/share/fonts/truetype/InterVariable.ttf"
 WHISPER_MODEL = HOME / "whisper.cpp/models/ggml-large-v3.bin"
 WHISPER_VAD = HOME / "whisper.cpp/models/ggml-silero-v6.2.0.bin"
@@ -47,6 +49,11 @@ HIGHLIGHT_WORDS = ["sunshine", "moonlight", "monitor", "latencia", "wifi", "wi-f
 
 
 def run(cmd, cwd=None, **kw):
+    cmd = list(map(str, cmd))
+    # El usuario sigue trabajando en Shotcut mientras exportamos: baja prioridad
+    # para que el grade/ffmpeg no le quite el CPU a la UI.
+    if shutil.which("nice"):
+        cmd = ["nice", "-n", "10"] + cmd
     r = subprocess.run(cmd, cwd=cwd, text=True, **kw)
     if r.returncode != 0:
         raise RuntimeError(f"falló: {' '.join(map(str, cmd))}\n{getattr(r, 'stderr', '') or ''}")
@@ -244,30 +251,73 @@ def grade_chain(lut_path, vibrance: float, sharpen: float) -> list[str]:
     return parts
 
 
+@functools.lru_cache(maxsize=None)
+def _has_encoder(name: str) -> bool:
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    except Exception:
+        return False
+    return any(f" {name} " in ln for ln in out.splitlines())
+
+
+def choose_encoder(requested: str, device: str) -> str:
+    """auto → VAAPI h264 (GPU) si existe; fallback a libx264 (CPU, lento)."""
+    if requested == "x264":
+        return "libx264"
+    if requested == "auto":
+        if Path(device).exists() and _has_encoder("h264_vaapi"):
+            return "h264_vaapi"
+        return "libx264"
+    if requested in ("h264_vaapi", "hevc_vaapi"):
+        if Path(device).exists() and _has_encoder(requested):
+            return requested
+        eprint(f"aiv-post: aviso: {requested} no disponible; uso libx264")
+        return "libx264"
+    return requested
+
+
 # ── 2K YouTube ─────────────────────────────────────────────────────────────
 
 def export_youtube(video: Path, outdir: Path, crf=15, grade=True, lut=DEFAULT_LUT,
-                   lut_strength=0.65, vibrance=0.20, sharpen=0.25, supersample=False):
+                   lut_strength=1.0, vibrance=0.0, sharpen=0.0, supersample=False,
+                   encoder="auto", vaapi_device=VAAPI_DEVICE, qp=20):
     out = outdir / "youtube_2k.mp4"
     info = probe(video)
+    enc = choose_encoder(encoder, vaapi_device)
+    is_vaapi = enc in ("h264_vaapi", "hevc_vaapi")
     W, H = 2560, 1440
     gw, gh = (W * 2, H * 2) if supersample else (W, H)
+    need_scale = supersample or info["w"] != W or info["h"] != H
     with tempfile.TemporaryDirectory(prefix="aiv-grade-") as td:
         lut_path = resolve_lut(lut, lut_strength, Path(td)) if grade else None
-        vf = [f"scale={gw}:{gh}:force_original_aspect_ratio=increase,crop={gw}:{gh}", "setsar=1"]
+        vf = []
+        if need_scale:
+            vf += [f"scale={gw}:{gh}:force_original_aspect_ratio=increase", f"crop={gw}:{gh}"]
+        vf.append("setsar=1")
         if grade:
             vf += grade_chain(lut_path, vibrance, sharpen)
         if supersample:
             vf.append(f"scale={W}:{H}:flags=lanczos")
-        vf.append("format=yuv420p")
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", ",".join(vf),
-               "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-profile:v", "high", "-level", "5.1",
-               "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2", "-movflags", "+faststart"]
+        vf.append("format=nv12,hwupload" if is_vaapi else "format=yuv420p")
+        cmd = ["ffmpeg", "-y", "-v", "error"]
+        if is_vaapi:
+            cmd += ["-vaapi_device", vaapi_device]
+        cmd += ["-i", str(video), "-vf", ",".join(vf)]
+        if enc == "libx264":
+            cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-profile:v", "high",
+                    "-level", "5.1", "-pix_fmt", "yuv420p", "-g", "60", "-bf", "2"]
+        elif enc == "h264_vaapi":
+            cmd += ["-c:v", "h264_vaapi", "-rc_mode", "CQP", "-qp", str(qp),
+                    "-profile:v", "high", "-level", "5.1", "-g", "60", "-bf", "2"]
+        elif enc == "hevc_vaapi":
+            cmd += ["-c:v", "hevc_vaapi", "-rc_mode", "CQP", "-qp", str(qp),
+                    "-profile:v", "main", "-level", "5.1", "-g", "60", "-bf", "3"]
+        cmd += ["-movflags", "+faststart"]
         if info["audio"]:
             cmd += ["-af", "loudnorm=I=-14:TP=-1.0:LRA=7", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2"]
         cmd += ["-map", "0:v:0"] + (["-map", "0:a:0"] if info["audio"] else []) + [str(out)]
         run(cmd)
-    print(f"OK YouTube 2K ({'grade' if grade else 'sin grade'}): {out} ({out.stat().st_size/1e6:.0f} MB)")
+    print(f"OK YouTube 2K ({enc}, {'grade' if grade else 'sin grade'}): {out} ({out.stat().st_size/1e6:.0f} MB)")
     return out
 
 
@@ -559,10 +609,13 @@ def select_clips(words, duration, n=3, min_len=18.0, max_len=38.0):
 
 
 def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, lang="es", max_len=38.0,
-                      grade=True, lut=DEFAULT_LUT, lut_strength=0.65, vibrance=0.20, sharpen=0.25):
+                      grade=True, lut=DEFAULT_LUT, lut_strength=1.0, vibrance=0.0, sharpen=0.0,
+                      encoder="auto", vaapi_device=VAAPI_DEVICE, qp=20):
     social = outdir / "social"
     social.mkdir(parents=True, exist_ok=True)
     info = probe(video)
+    enc = choose_encoder(encoder, vaapi_device)
+    is_vaapi = enc in ("h264_vaapi", "hevc_vaapi")
     with tempfile.TemporaryDirectory(prefix="aiv-words-") as td:
         words = whisper_words(video, Path(td), lang)
     if not words:
@@ -581,6 +634,7 @@ def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, l
         lut_path = resolve_lut(lut, lut_strength, Path(gtd)) if grade else None
         gparts = grade_chain(lut_path, vibrance, sharpen) if grade else []
         grade_str = ("," + ",".join(gparts)) if gparts else ""
+        vtail = "format=nv12,hwupload" if is_vaapi else "format=yuv420p"
         outs = []
         for idx, (s, e, text) in enumerate(chosen, 1):
             dur = e - s
@@ -600,15 +654,25 @@ def make_social_clips(video: Path, outdir: Path, n=3, segments=None, srt=None, l
                 "[fgs]scale=1080:-2:flags=lanczos{grade}[fg];"
                 "[bg][fg]overlay=(W-w)/2:500:shortest=1[main];"
                 "[main][1:v]overlay=0:0:format=auto[tagged];"
-                "[tagged]ass={ass},format=yuv420p[v]"
-            ).format(dur=dur, ass=ass.name, grade=grade_str)
-            cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{s:.3f}", "-t", f"{dur:.3f}", "-i", str(video),
-                   "-loop", "1", "-framerate", "30", "-t", f"{dur:.3f}", "-i", str(tag_png),
-                   "-filter_complex", fc, "-map", "[v]"]
+                "[tagged]ass={ass},{vtail}[v]"
+            ).format(dur=dur, ass=ass.name, grade=grade_str, vtail=vtail)
+            cmd = ["ffmpeg", "-y", "-v", "error"]
+            if is_vaapi:
+                cmd += ["-vaapi_device", vaapi_device]
+            cmd += ["-ss", f"{s:.3f}", "-t", f"{dur:.3f}", "-i", str(video),
+                    "-loop", "1", "-framerate", "30", "-t", f"{dur:.3f}", "-i", str(tag_png),
+                    "-filter_complex", fc, "-map", "[v]"]
             if info["audio"]:
                 cmd += ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
-            cmd += ["-t", f"{dur:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "17",
-                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+            if enc == "libx264":
+                cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"]
+            elif enc == "h264_vaapi":
+                cmd += ["-c:v", "h264_vaapi", "-rc_mode", "CQP", "-qp", str(qp),
+                        "-profile:v", "high", "-level", "4.2", "-g", "60", "-bf", "2"]
+            elif enc == "hevc_vaapi":
+                cmd += ["-c:v", "hevc_vaapi", "-rc_mode", "CQP", "-qp", str(qp),
+                        "-profile:v", "main", "-level", "4.2", "-g", "60", "-bf", "3"]
+            cmd += ["-t", f"{dur:.3f}", "-r", "30", "-movflags", "+faststart", str(out)]
             run(cmd, cwd=str(social))
             outs.append(out)
             print(f"OK social clip {idx}: {out} ({dur:.1f}s) tag={tag_text}")
@@ -631,13 +695,17 @@ def main():
     q.add_argument("--no-thumbnail", action="store_true")
     q.add_argument("--no-chapters", action="store_true")
     q.add_argument("--lang", default="es")
-    q.add_argument("--crf", type=int, default=15)
-    q.add_argument("--no-grade", action="store_true", help="no aplicar LUT/vibrance/sharpen")
-    q.add_argument("--lut", default=str(DEFAULT_LUT), help="LUT .cube del grade (default: style/cinematic_soft.cube; 'none' la desactiva)")
-    q.add_argument("--lut-strength", type=float, default=0.65, help="intensidad de la LUT 0..1 (default 0.65)")
-    q.add_argument("--vibrance", type=float, default=0.20, help="vibrance (default 0.20; rango seguro 0.15-0.25)")
-    q.add_argument("--sharpen", type=float, default=0.25, help="unsharp luma (default 0.25; rango seguro 0.2-0.3)")
+    q.add_argument("--crf", type=int, default=15, help="calidad libx264 CPU (default 15)")
+    q.add_argument("--no-grade", action="store_true", help="no aplicar LUT/vibrance/sharpen (si el master ya viene graduado de Shotcut)")
+    q.add_argument("--lut", default=str(DEFAULT_LUT), help="LUT .cube (default: FilmBoost10 del kit; 'none' la desactiva)")
+    q.add_argument("--lut-strength", type=float, default=1.0, help="intensidad de la LUT 0..1 (default 1.0, como Shotcut)")
+    q.add_argument("--vibrance", type=float, default=0.0, help="vibrance extra opcional (default 0 = sin efecto)")
+    q.add_argument("--sharpen", type=float, default=0.0, help="unsharp luma extra opcional (default 0 = sin efecto)")
     q.add_argument("--supersample", action="store_true", help="renderizar filtros a 2x y bajar con Lanczos (lento)")
+    q.add_argument("--encoder", choices=["auto", "h264_vaapi", "hevc_vaapi", "x264"], default="auto",
+                   help="codec de video: auto=GPU VAAPI h264 si existe (default), x264=CPU lento")
+    q.add_argument("--qp", type=int, default=20, help="QP para VAAPI (default 20; menor=mejor/más pesado)")
+    q.add_argument("--vaapi-device", default=VAAPI_DEVICE, help="dispositivo VAAPI (default /dev/dri/renderD128)")
     a = ap.parse_args()
     inp = Path(a.input).expanduser().resolve()
     if inp.suffix.lower() == ".mlt":
@@ -649,7 +717,8 @@ def main():
     grade = not a.no_grade
     lut = None if a.lut.lower() in ("none", "no", "off", "") else a.lut
     export_youtube(inp, outdir, a.crf, grade=grade, lut=lut, lut_strength=a.lut_strength,
-                   vibrance=a.vibrance, sharpen=a.sharpen, supersample=a.supersample)
+                   vibrance=a.vibrance, sharpen=a.sharpen, supersample=a.supersample,
+                   encoder=a.encoder, vaapi_device=a.vaapi_device, qp=a.qp)
     if not a.no_thumbnail:
         make_thumbnail(inp, outdir, a.title, a.face_time, a.portrait)
     if not a.no_chapters:
@@ -657,7 +726,8 @@ def main():
     if not a.no_social:
         make_social_clips(inp, outdir, n=a.social_clips, segments=a.segments, srt=Path(a.srt).expanduser().resolve() if a.srt else None,
                           lang=a.lang, grade=grade, lut=lut, lut_strength=a.lut_strength,
-                          vibrance=a.vibrance, sharpen=a.sharpen)
+                          vibrance=a.vibrance, sharpen=a.sharpen, encoder=a.encoder,
+                          vaapi_device=a.vaapi_device, qp=a.qp)
 
 
 if __name__ == "__main__":

@@ -28,7 +28,30 @@ BIREFNET_MODEL = COMFY / "models" / "background_removal" / "birefnet.safetensors
 WHISPER_MODEL = HOME / "whisper.cpp" / "models" / "ggml-large-v3.bin"
 WHISPER_VAD = HOME / "whisper.cpp" / "models" / "ggml-silero-v6.2.0.bin"
 COMFY_URL = "http://127.0.0.1:8188"
+VAAPI_DEVICE = "/dev/dri/renderD128"
 BINARIES = ("ffmpeg", "ffprobe", "whisper-cli", "realesrgan-ncnn-vulkan")
+
+
+def use_vaapi() -> bool:
+    """GPU encode (RX 7600) por defecto; si no hay VAAPI, cae a libx264 CPU."""
+    if not Path(VAAPI_DEVICE).exists():
+        return False
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    except Exception:
+        return False
+    return any(" h264_vaapi " in ln for ln in out.splitlines())
+
+
+def vcodec_args(vaapi: bool, level: str = "5.1", crf: int = 18) -> list[str]:
+    if vaapi:
+        return ["-c:v", "h264_vaapi", "-rc_mode", "CQP", "-qp", "20",
+                "-profile:v", "high", "-level", level, "-g", "60", "-bf", "2"]
+    return ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p"]
+
+
+def vtail(vaapi: bool) -> str:
+    return "format=nv12,hwupload" if vaapi else "format=yuv420p"
 
 
 def eprint(*a, **k):
@@ -46,8 +69,13 @@ def need_file(path: Path) -> Path:
     return path
 
 
+def _nice(cmd: list) -> list[str]:
+    cmd = list(map(str, cmd))
+    return (["nice", "-n", "10"] if shutil.which("nice") else []) + cmd
+
+
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, check=True, **kw)
+    return subprocess.run(_nice(cmd), check=True, **kw)
 
 
 def probe(path: Path) -> dict:
@@ -179,6 +207,7 @@ def cmd_autocut(a) -> None:
         if not keep:
             die("no quedó ningún intervalo de voz")
         out = Path(a.out).expanduser().resolve() if a.out else inp.with_name(inp.stem + "_autocut.mp4")
+        vaapi = use_vaapi()
         chunks = []
         for i, (s, e) in enumerate(keep):
             chunks.append(
@@ -187,11 +216,13 @@ def cmd_autocut(a) -> None:
             )
         n = len(keep)
         concat_in = "".join(f"[v{i}][a{i}]" for i in range(n))
-        chunks.append(f"{concat_in}concat=n={n}:v=1:a=1[v][a]")
+        chunks.append(f"{concat_in}concat=n={n}:v=1:a=1[v][a];[v]{vtail(vaapi)}[vout]")
         run([
-            "ffmpeg", "-y", "-v", "error", "-i", str(inp),
-            "-filter_complex", ";".join(chunks), "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+            "ffmpeg", "-y", "-v", "error",
+            *(["-vaapi_device", VAAPI_DEVICE] if vaapi else []),
+            "-i", str(inp),
+            "-filter_complex", ";".join(chunks), "-map", "[vout]", "-map", "[a]",
+            *vcodec_args(vaapi),
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out),
         ])
     cuts = out.with_name(out.stem + ".cuts.json")
@@ -334,10 +365,14 @@ def _ffmpeg_encoder(video_out: Path, w: int, h: int, fps: str, inp: Path, pix_fm
             cmd += ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0", "-qscale:v", "12",
                     "-c:a", "aac", "-b:a", "192k"]
     else:
-        cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+        vaapi = use_vaapi()
+        if vaapi:
+            cmd = ["ffmpeg", "-y", "-v", "error", "-vaapi_device", VAAPI_DEVICE] + cmd[3:]
+            cmd += ["-vf", vtail(vaapi)]
+        cmd += vcodec_args(vaapi, level="4.2")
+        cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
     cmd += ["-shortest", str(video_out)]
-    return subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    return subprocess.Popen(_nice(cmd), stdin=subprocess.PIPE)
 
 
 def matte_video(inp: Path, out: Path, variant: str, max_size: int, downsample: float | None, bg: str | None, despill: str | None = None) -> None:
@@ -439,22 +474,25 @@ def compose_files(fg: Path, bg: Path, out: Path, audio: Path | None) -> None:
     dur = info["duration"]
     fps = info["fps"]
     out.parent.mkdir(parents=True, exist_ok=True)
+    vaapi = use_vaapi()
+    tail = vtail(vaapi)
+    pre = ["ffmpeg", "-y", "-v", "error"] + (["-vaapi_device", VAAPI_DEVICE] if vaapi else [])
     if is_image(bg):
         cmd = [
-            "ffmpeg", "-y", "-v", "error",
+            *pre,
             "-loop", "1", "-i", str(bg), "-i", str(fg),
             "-filter_complex",
             f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1[bg];"
-            f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]",
+            f"[bg][1:v]overlay=0:0:shortest=1,{tail}[v]",
             "-map", "[v]",
         ]
     else:
         cmd = [
-            "ffmpeg", "-y", "-v", "error",
+            *pre,
             "-stream_loop", "-1", "-i", str(bg), "-i", str(fg),
             "-filter_complex",
             f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1[bg];"
-            f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]",
+            f"[bg][1:v]overlay=0:0:shortest=1,{tail}[v]",
             "-map", "[v]",
         ]
     # audio: del fg si tiene, si no del --audio explícito
@@ -463,7 +501,7 @@ def compose_files(fg: Path, bg: Path, out: Path, audio: Path | None) -> None:
     elif audio:
         idx = 2
         cmd += ["-i", str(audio), "-map", f"{idx}:a:0"]
-    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"]
+    cmd += vcodec_args(vaapi)
     if info["has_audio"] or audio:
         cmd += ["-c:a", "aac", "-b:a", "192k"]
     cmd += ["-t", f"{dur:.3f}", "-movflags", "+faststart", str(out)]
@@ -497,11 +535,14 @@ def cmd_upscale(a) -> None:
         run(["realesrgan-ncnn-vulkan", "-i", str(src), "-o", str(up),
              "-n", a.model, "-s", str(a.scale), "-f", "png", "-t", "256", "-j", "2:2:2"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        vaapi = use_vaapi()
         cmd = [
-            "ffmpeg", "-y", "-v", "error", "-framerate", info["fps"], "-i", str(up / "f_%06d.png"),
+            "ffmpeg", "-y", "-v", "error",
+            *(["-vaapi_device", VAAPI_DEVICE] if vaapi else []),
+            "-framerate", info["fps"], "-i", str(up / "f_%06d.png"),
             "-i", str(inp), "-map", "0:v:0", "-map", "1:a?",
-            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+            "-vf", f"scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,{vtail(vaapi)}",
+            *vcodec_args(vaapi),
             "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out),
         ]
         run(cmd)
