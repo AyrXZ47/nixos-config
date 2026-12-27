@@ -608,6 +608,15 @@ def cmd_doctor(a) -> None:
     comfy = COMFY / "app" / "main.py"
     print(f"{'OK ' if comfy.exists() else 'FALTA'} ComfyUI: {COMFY}")
     ok &= comfy.exists()
+    for name, path in [
+        ("Resemble Enhance (venv)", BASE / "venv-enhance/bin/python"),
+        ("ZONOS3-Mini (venv)", BASE / "venv-tts/bin/python"),
+        ("Perfil de voz", BASE / "voice/ref_raw.wav"),
+        ("Retrato creador", BASE / "portrait/creator.png"),
+        ("Style kit", BASE / "style/bg_studio_purple.png"),
+    ]:
+        print(f"{'OK ' if path.exists() else 'FALTA'} {name}: {path}")
+        ok &= path.exists()
     print("estado:", "listo" if ok else "incompleto")
     raise SystemExit(0 if ok else 1)
 
