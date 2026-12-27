@@ -270,7 +270,10 @@ puede bajar de ~1,5–2 s: con segmentos de 0,5 s el lag fue peor (0,57 s).
   **Resemble Enhance** en GPU (`aiv-voice-enhance`, MIT) y clonación con
   **ZONOS3-Mini** (`aiv-voice-clone`, Apache-2.0, 44.1 kHz, 43 idiomas), cada
   uno en su venv bajo `~/.local/share/video-ai` (sin tocar Nix/torch). El
-  flujo "tú montas en Shotcut, yo automatizo" usa `aiv-post youtube master.mp4
+  flujo "tú montas en Shotcut, yo automatizo" se dispara cuando el usuario dice
+  «listo <video>»: el agente lee el proyecto/video completo, decide el acabado
+  (LUT, vibrance, sharpen, supersampling o Real-ESRGAN si hace falta) y corre
+  `aiv-post youtube master.mp4
   --out-dir entrega --title "..."` para exportar YouTube 2K con encode VAAPI en
   GPU por defecto (`h264_vaapi`; `hevc_vaapi` o `x264` opcionales), sin
   subtítulos quemados, acabado automático curado por el agente (FilmBoost10 al

@@ -8,7 +8,9 @@ description: >
   mockups, exportación 2K para YouTube, portada con cara, capítulos con
   timestamps y clips verticales 1080 para redes. Usala cuando el usuario pida
   producir, editar, cortar, exportar, subtitular, clonar/mejorar voz,
-  quitar fondos, mockups o clips de redes.
+  quitar fondos, mockups o clips de redes, o cuando diga "listo" / "ya está" /
+  "listo <video>" con un proyecto o clip en la timeline de Shotcut: ahí se
+  dispara el acabado y exportación automática completa.
 ---
 
 # Producción audiovisual con IA local (`aiv`)
@@ -41,6 +43,46 @@ aiv doctor
   `~/.local/share/comfyui/roots`.
 
 ## Flujo C (preferido): tú montas en Shotcut, yo automatizo
+
+### Disparador «listo <video>» — automatización total sin preguntar
+El usuario solo hace los **cortes en la timeline de Shotcut**; cuando diga
+«listo», «ya está», «listo tal video/clip», o equivalente, el agente ejecuta
+el post completo por su cuenta y **decide las cantidades de calidad** (no le
+pregunta valores ni si aplica filtros):
+
+1. **Detectar el proyecto/clip**: mirar la ventana de Shotcut (o su
+   autosave/`.mlt` reciente) con `hypruse`/`desktop`; identificar qué proyecto
+   está abierto y su nombre. Si ya hay un master exportado reciente, usarlo;
+   si no, exportar el master desde la GUI de Shotcut (2560×1440, H.264 High
+   calidad ~CRF 15, AAC 320k, **sin filtros ni subtítulos quemados**; el
+   usuario solo corta). Si la GUI no se deja manejar, pedir solo el clic de
+   Export y seguir automáticamente con el archivo.
+2. **Leer el video completo**: `ffprobe` (resolución, fps, duración, audio),
+   transcribir con `aiv transcribe` si no hay SRT, revisar contenido/frames
+   (qué tono tiene, si está saturado, si viene en baja resolución, si falta
+   voz). Inferir un título atractivo del contenido si no lo dio el usuario.
+3. **Decidir y aplicar la mejora visual**: `aiv-post` por defecto ya aplica el
+   acabado curado (FilmBoost10 al 75%, vibrance 0.15, sharpen 0.20,
+   supersampling auto, VAAPI). Ajustar a criterio según lo leído: bajar LUT si
+   satura, subir/bajar vibrance o sharpen, `--lut-strength`, `--vibrance`,
+   `--sharpen`, `--supersample on|off`. Si el master es de baja resolución y
+   falta detalle real, correr antes `aiv upscale` (Real-ESRGAN Vulkan GPU).
+   Si el video ya trae filtros de Shotcut (raro en este flujo), `--no-grade`.
+   Audio: `aiv-post` normaliza a -14 LUFS; si la voz está sucia o baja, usar
+   `aiv-voice-enhance` antes (decisión del agente).
+4. **Exportar todo el paquete**:
+   ```bash
+   aiv-post youtube master.mp4 --out-dir entrega_<slug> \
+     --title "<título inferido>" --srt <srt> --social-clips 3
+   ```
+   Genera YouTube 2K sin subs quemados, portada con cara, capítulos,
+   descripción y clips verticales 1080×1920 con subtítulos dinámicos. Para
+   redes, revisar los segmentos elegidos y ajustar `--segments` si hace falta.
+   Todo en GPU VAAPI y con `nice` para no trabar Shotcut.
+5. **Verificar y entregar**: `ffprobe` de cada salida, mirar un frame de la
+   portada y de un clip social, confirmar duraciones/audio, y reportar rutas,
+   specs, tamaños y qué decisiones de calidad tomó. No dejar trabajo a medias
+   ni esperar confirmación: «listo» es luz verde para todo el post.
 
 ### 1. Mockups de creatividad
 Para probar una idea rápido (15–40 s) antes de editar todo:
