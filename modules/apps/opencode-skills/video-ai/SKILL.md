@@ -153,6 +153,57 @@ Genera de un jalón:
 Verificar siempre `.mp4` con `ffprobe` (resolución/duración/audio) y mirar al
 menos un frame de la portada y de un clip social antes de reportar.
 
+### 4. Clips sociales v2 y publicación multi-red
+
+**Estilo pedido por el usuario para clips sociales** (manda sobre el default
+de `aiv-post` si difiere):
+- **1080×1920, 30 fps, sin huecos negros**. Recortar/encuadrar a sangre
+  (full-bleed): el video ocupa todo el alto y lo que no entra queda fuera de
+  cuadro; paneo/zoom suave sigue la acción. **No achicar** el video para
+  meterlo completo. Solo si no hay material para cubrir, rellenar el hueco con
+  el mismo video desenfocado (blur), nunca con negro.
+- **Supersampling 2×**: renderizar a 2160×3840 y bajar con Lanczos a
+  1080×1920. Export H.264 VAAPI (`h264_vaapi`) con audio normalizado.
+- **Texto dinámico estilo TikTok/X**: subtítulos palabra por palabra (ASS,
+  pop/fade, colores por keyword) + tag superior de gancho. Fondo y encuadre
+  revisados en al menos un frame por clip.
+- Generador de referencia con paneo/zoom, supersampling, ASS y tags:
+  `/mnt/nightcity/Videos/Yovick RZ/lap_monitor/social_v2_build/generate_clips.py`
+  (transcripciones con timestamps por palabra en `/tmp/opencode/words_*.json`).
+
+**Publicación y calendario (sin MCP nuevo; `browse` basta)**:
+- Usar `browse` sobre el Brave del usuario (sesiones Ferdium exportadas a
+  cookies si hace falta; Facebook/Gmail ya suelen estar logueados). No hace
+  falta un MCP de redes sociales: las APIs oficiales piden tokens opacos y
+  las sesiones reales ya están en el navegador.
+- Un solo calendario maestro intercalando videos (ej. lap → educación → lap)
+  cada 2–3 días, ~2–3 posts/semana, a las 18:00 hora local. Guardar manifiesto
+  con id, archivo, caption, título, fecha y hora; los clips subidos deben pesar
+  **<50 MB** (copiar a `/tmp/opencode/social_v2/` antes de `setInputFiles`).
+- **Instagram**: composer nativo → Switch "Schedule content" → calendario
+  (horizonte máximo ~30 días; si una fecha queda fuera, correr el final del
+  calendario hacia adentro). Dejar activo **Share to Facebook** en cada Reel
+  programado; Facebook se publica solo (verificar perfil).
+- **X/Twitter**: `compose/post` → `scheduleOption` + 6 selects
+  (mes/día/año/hora/minuto/am-pm) → confirmar → `tweetButton`. Lista de
+  programados en `x.com/compose/post/unsent/scheduled`.
+- **TikTok Studio**: `tiktokstudio/upload` → descripción con DraftJS
+  (`execCommand('delete')` + `insertText`) → Schedule → calendario y wheel de
+  hora. El botón Schedule a veces devuelve error transitorio: reintentar el
+  click y **verificar en la lista de contenido** (`tiktokstudio/content`,
+  scrollear el contenedor virtualizado); el horizonte nativo llega a ~1 mes.
+- **YouTube Shorts**: Studio → Create → Upload videos; título + `#Shorts`,
+  descripción = caption, "No, it's not made for kids" → Visibility →
+  desplegar **Schedule** → calendario (el popup vive fuera del diálogo,
+  `document.querySelectorAll('.calendar-month')`, scrollear
+  `tp-yt-iron-list` ~260 px para JAN) → hora `6:00 PM` → botón Schedule.
+  Si el video sigue en checks aparece "We're still checking your content"
+  con "Got it": **igual quedó programado**; confirmar en la pestaña Shorts
+  recargando (la fila tarda en pasar de Pending a Scheduled).
+- Al cerrar, verificar **la lista nativa de programados de cada red**, no solo
+  el log del script: un log OK/FAIL no prueba el estado final (los scripts
+  pueden fallar en la verificación aunque la publicación sí haya quedado).
+
 ## Flujo A/B: edición y apoyo técnico
 
 ### Velocidad / GPU primero
